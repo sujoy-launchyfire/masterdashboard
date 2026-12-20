@@ -1,0 +1,2160 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Business OS — Demand &amp; Module Workspace</title>
+  <!-- Google Fonts: Plus Jakarta Sans + Hind Siliguri -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '"Hind Siliguri"', 'system-ui', 'sans-serif'],
+            bn: ['"Hind Siliguri"', '"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg: #F3F6FA;
+      --surface: #FFFFFF;
+      --border: #E6ECF3;
+      --ink: #0F172A;
+      --muted: #64748B;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Plus Jakarta Sans", "Hind Siliguri", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Clean squircle icon */
+    .squircle {
+      border-radius: 18px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+    }
+    .squircle::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(155deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.05) 45%, rgba(0,0,0,0.09) 100%);
+      pointer-events: none;
+    }
+    .squircle::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.5), inset 0 -1px 2px rgba(0,0,0,0.1);
+      pointer-events: none;
+    }
+    .squircle svg {
+      position: relative;
+      z-index: 1;
+      filter: drop-shadow(0 1.5px 2px rgba(0,0,0,0.14));
+    }
+
+    .launcher-item:hover .squircle,
+    .launcher-item:focus-visible .squircle {
+      transform: translateY(-3px);
+    }
+    .launcher-item:active .squircle {
+      transform: translateY(-1px) scale(0.98);
+    }
+
+    /* Responsive auto-fill grid */
+    .app-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px 12px;
+    }
+    @media (min-width: 640px) {
+      .app-grid {
+        grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+        gap: 28px 18px;
+      }
+    }
+
+    /* Smooth pulse dot for In Progress */
+    @keyframes gentlePulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.22); opacity: 0.78; }
+    }
+    .pulse-dot { animation: gentlePulse 1.8s ease-in-out infinite; }
+
+    /* Modal scale/fade animation */
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.98) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-pop { animation: modalPop 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    /* Subtle custom scrollbars */
+    .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; }
+    .thin-scroll::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+    /* Smooth desktop sidebar collapse (276px <-> 0px) */
+    @media (min-width: 1024px) {
+      #sidebarRail {
+        width: 276px;
+        min-width: 276px;
+        opacity: 1;
+        overflow: hidden;
+        transition:
+          width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+          min-width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 0.2s ease,
+          border-color 0.2s ease;
+      }
+      body.sidebar-collapsed #sidebarRail {
+        width: 0 !important;
+        min-width: 0 !important;
+        opacity: 0;
+        border-right-color: transparent;
+        pointer-events: none;
+      }
+      #sidebarRail > * {
+        width: 276px;
+        min-width: 276px;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#F3F6FA] text-slate-900">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebarBackdrop" class="hidden fixed inset-0 z-40 bg-slate-900/35 backdrop-blur-[2px] lg:hidden transition-opacity"></div>
+
+  <!-- Two-Panel Workspace Shell -->
+  <div class="flex min-h-screen w-full">
+
+    <!-- ===================================== -->
+    <!-- LEFT DEMAND FILTER SIDEBAR RAIL (276px) -->
+    <!-- ===================================== -->
+    <aside id="sidebarRail"
+           class="fixed lg:sticky top-0 left-0 z-50 lg:z-20 h-screen w-[276px] shrink-0 bg-white border-r border-[#E6ECF3] flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-xl lg:shadow-none">
+
+      <!-- Sidebar Top Header -->
+      <div class="px-4 h-16 border-b border-[#E6ECF3] flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-sm"
+               style="background: linear-gradient(135deg, #2563EB 0%, #7C3AED 100%);">
+            <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+              <path d="M2 17l10 5 10-5"/>
+              <path d="M2 12l10 5 10-5"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="text-[13px] font-extrabold tracking-tight text-slate-900 truncate leading-tight">AI Business OS</div>
+            <div class="text-[10px] font-semibold text-slate-400 truncate leading-tight">17 Microservices</div>
+          </div>
+        </div>
+
+        <!-- Desktop Collapse Sidebar Button -->
+        <button id="collapseSidebarDesktopBtn" type="button"
+                aria-label="সাইডবার লুকান (Ctrl+B)"
+                title="সাইডবার লুকান (Ctrl+B)"
+                class="hidden lg:inline-flex w-8 h-8 rounded-lg items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-900 transition shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"/>
+            <line x1="9" y1="3" x2="9" y2="21"/>
+            <path d="m14 9-3 3 3 3"/>
+          </svg>
+        </button>
+
+        <!-- Mobile Close Drawer Button -->
+        <button id="closeSidebarBtn" type="button" aria-label="Close filters"
+                class="lg:hidden w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Scrollable Sidebar Body -->
+      <div class="flex-1 overflow-y-auto thin-scroll p-3.5 space-y-4">
+
+        <!-- 1. Overall Build Progress Mini-Card -->
+        <div class="rounded-2xl bg-[#F8FAFC] border border-[#E6ECF3] p-3.5">
+          <div class="flex items-center gap-3">
+            <div class="relative w-12 h-12 shrink-0">
+              <svg class="w-12 h-12 -rotate-90" viewBox="0 0 44 44">
+                <circle cx="22" cy="22" r="18" fill="none" stroke="#E2E8F0" stroke-width="4"/>
+                <circle id="overallRing" cx="22" cy="22" r="18" fill="none" stroke="#10B981" stroke-width="4" stroke-linecap="round"
+                        stroke-dasharray="113.1" stroke-dashoffset="113.1" class="transition-all duration-300"/>
+              </svg>
+              <span id="overallPctText" class="absolute inset-0 flex items-center justify-center text-[10px] font-extrabold text-slate-800">0%</span>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Build Progress</div>
+              <div id="overallDoneText" class="text-sm font-extrabold text-slate-900 mt-0.5">0 / 17 Done</div>
+              <div id="overallSubCounts" class="text-[11px] font-medium text-slate-500 mt-0.5">0 running · 17 todo</div>
+            </div>
+          </div>
+          <!-- Stacked micro bar -->
+          <div class="mt-3 h-1.5 w-full rounded-full bg-slate-200 overflow-hidden flex">
+            <div id="barDone" class="h-full bg-emerald-500 transition-all duration-300" style="width:0%"></div>
+            <div id="barProg" class="h-full bg-amber-400 transition-all duration-300" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- 2. All Modules Quick Button -->
+        <button id="allModulesBtn" type="button"
+                class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-left transition">
+          <span class="flex items-center gap-2.5">
+            <span class="w-6 h-6 rounded-lg bg-slate-900 text-white flex items-center justify-center">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+              </svg>
+            </span>
+            <span class="text-[13px] font-bold text-slate-900">All Modules</span>
+          </span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">17</span>
+        </button>
+
+        <!-- 3. Market Demand Tiers -->
+        <div>
+          <div class="flex items-center justify-between px-1 mb-2">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Market Demand Tiers</span>
+            <span class="text-[10px] font-semibold text-slate-400">Demand</span>
+          </div>
+          <div id="tierCardsList" class="space-y-2">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+
+        <!-- 4. Status Filter -->
+        <div>
+          <div class="px-1 mb-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Status Filter</div>
+          <div id="statusFilterList" class="space-y-1">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+
+        <!-- 5. Demand Key Legend -->
+        <div class="rounded-xl bg-[#F8FAFC] border border-[#E6ECF3] p-3">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Demand Key</div>
+          <div class="flex items-center gap-1 mb-1.5">
+            <span class="h-1.5 w-3.5 rounded-sm bg-emerald-500"></span>
+            <span class="h-1.5 w-3.5 rounded-sm bg-emerald-500"></span>
+            <span class="h-1.5 w-3.5 rounded-sm bg-emerald-500"></span>
+            <span class="h-1.5 w-3.5 rounded-sm bg-emerald-500"></span>
+            <span class="h-1.5 w-3.5 rounded-sm bg-emerald-500"></span>
+            <span class="text-[10px] font-bold text-slate-600 ml-1">5/5 Highest</span>
+          </div>
+          <p class="text-[11px] text-slate-500 leading-snug">
+            Higher bars = stronger global SME willingness to pay &amp; standalone SaaS demand.
+          </p>
+        </div>
+      </div>
+
+      <!-- Sidebar Footer: Reset Progress -->
+      <div class="p-3 border-t border-[#E6ECF3] bg-white">
+        <button id="resetProgressBtn" type="button"
+                class="w-full py-2 px-3 rounded-xl text-xs font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition flex items-center justify-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
+          </svg>
+          Reset Progress
+        </button>
+        <div id="resetConfirmBar" class="hidden mt-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-center">
+          <p class="font-bn text-[11px] font-semibold text-rose-700 mb-2">সব স্ট্যাটাস ও নোট রিসেট করবেন?</p>
+          <div class="flex items-center justify-center gap-2">
+            <button id="resetCancelBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-600 hover:bg-slate-50">না</button>
+            <button id="resetConfirmBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 text-[11px] font-bold text-white hover:bg-rose-700">হ্যাঁ, রিসেট</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ===================================== -->
+    <!-- RIGHT MAIN LAUNCHER CANVAS            -->
+    <!-- ===================================== -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Compact Sticky Top Header Bar -->
+      <header class="sticky top-0 z-10 bg-white border-b border-[#E6ECF3]">
+        <div class="px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <!-- Left: Always-Visible Sidebar Toggle + Brand + Collapsed Context -->
+          <div class="flex items-center gap-2.5 min-w-0">
+            <!-- Unified Sidebar Toggle Button (Desktop + Mobile) -->
+            <button id="sidebarToggleBtn" type="button"
+                    aria-expanded="true"
+                    aria-controls="sidebarRail"
+                    aria-label="সাইডবার লুকান (Ctrl+B)"
+                    title="সাইডবার লুকান (Ctrl+B)"
+                    class="inline-flex items-center justify-center h-9 w-9 rounded-xl bg-[#F3F6FA] hover:bg-slate-200/80 border border-[#E6ECF3] text-slate-700 hover:text-slate-900 transition shrink-0">
+              <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3"/>
+                <line x1="9" y1="3" x2="9" y2="21"/>
+              </svg>
+            </button>
+
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-sm"
+                 style="background: linear-gradient(135deg, #2563EB 0%, #7C3AED 100%);">
+              <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                <path d="M2 17l10 5 10-5"/>
+                <path d="M2 12l10 5 10-5"/>
+              </svg>
+            </div>
+
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 truncate leading-tight">AI Business OS</h1>
+                <!-- Progress Pill (shown when sidebar collapsed on desktop) -->
+                <span id="headerProgressPill"
+                      class="hidden items-center px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold shrink-0">
+                  0/17 Done
+                </span>
+                <!-- Active Filter Chip (shown when sidebar collapsed & filter active) -->
+                <button id="headerActiveFilterChip" type="button"
+                        class="hidden items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-white shrink-0 hover:opacity-90 transition"
+                        title="Clear filter">
+                  <span id="headerActiveFilterText"></span>
+                  <span class="text-white/80 font-extrabold">&times;</span>
+                </button>
+              </div>
+              <p id="headerBreadcrumb" class="text-[11px] font-medium text-slate-500 truncate leading-tight">All Modules · 17 Microservices</p>
+            </div>
+          </div>
+
+          <!-- Right Controls: Search, Sort, Group Toggle, View Switcher -->
+          <div class="flex items-center gap-2">
+            <!-- Live Search -->
+            <div class="relative w-32 sm:w-48 md:w-56">
+              <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+              </svg>
+              <input id="searchInput" type="text" placeholder="Search..."
+                     aria-label="Search modules"
+                     class="w-full h-9 pl-8 pr-7 rounded-xl bg-[#F3F6FA] hover:bg-slate-100 focus:bg-white border border-[#E6ECF3] focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/15 text-xs sm:text-[13px] text-slate-800 placeholder:text-slate-400 transition" />
+              <button id="searchClearBtn" type="button" aria-label="Clear search"
+                      class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full items-center justify-center text-slate-400 hover:bg-slate-200 hover:text-slate-700 text-xs">&times;</button>
+            </div>
+
+            <!-- Sort Dropdown -->
+            <select id="sortSelect" aria-label="Sort modules"
+                    class="hidden md:block h-9 px-2.5 rounded-xl bg-[#F3F6FA] border border-[#E6ECF3] text-xs font-semibold text-slate-700 focus:outline-none focus:border-blue-400 cursor-pointer">
+              <option value="priority">Build Flow (Priority 1→17)</option>
+              <option value="demand">Demand (High → Low)</option>
+              <option value="id">Module No. (1→17)</option>
+            </select>
+
+            <!-- Group by Tier Toggle (Grid View) -->
+            <button id="groupToggleBtn" type="button" title="Group by Tier"
+                    class="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-semibold transition shrink-0">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+                <rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/>
+              </svg>
+              <span>Group</span>
+            </button>
+
+            <!-- View Switcher: Grid / List -->
+            <div class="inline-flex items-center p-0.5 rounded-xl bg-[#F3F6FA] border border-[#E6ECF3] shrink-0">
+              <button id="btnGrid" type="button" aria-label="Grid view" title="Grid View"
+                      class="h-8 w-8 rounded-lg flex items-center justify-center transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                  <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+                </svg>
+              </button>
+              <button id="btnList" type="button" aria-label="List view" title="List View"
+                      class="h-8 w-8 rounded-lg flex items-center justify-center transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                  <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+                  <circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Workspace Scroll Content -->
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1200px] w-full mx-auto">
+
+        <!-- Contextual Tier Strip Banner (compact 1-line) -->
+        <div id="contextBanner" class="hidden mb-6 px-4 py-2.5 rounded-2xl bg-white border border-[#E6ECF3] shadow-xs flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <span id="contextBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold text-white shrink-0"></span>
+            <span id="contextCount" class="text-xs font-bold text-slate-600 shrink-0"></span>
+            <span id="contextNoteBn" class="font-bn text-xs sm:text-[13px] text-slate-500 truncate"></span>
+          </div>
+          <button id="contextResetBtn" type="button" class="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline shrink-0">
+            Reset
+          </button>
+        </div>
+
+        <!-- Mobile Sort Row -->
+        <div class="flex md:hidden items-center justify-between gap-2 mb-4">
+          <select id="sortSelectMobile" aria-label="Sort modules mobile"
+                  class="flex-1 h-9 px-2.5 rounded-xl bg-white border border-[#E6ECF3] text-xs font-semibold text-slate-700">
+            <option value="priority">Build Flow (Priority 1→17)</option>
+            <option value="demand">Demand (High → Low)</option>
+            <option value="id">Module No. (1→17)</option>
+          </select>
+          <button id="groupToggleMobile" type="button"
+                  class="sm:hidden h-9 px-3 rounded-xl border text-xs font-semibold transition shrink-0">
+            Group
+          </button>
+        </div>
+
+        <!-- Dynamic Modules Container -->
+        <section id="modulesArea" aria-live="polite"></section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================================== -->
+  <!-- FULL-SCREEN DETAILS MODAL             -->
+  <!-- ===================================== -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 w-screen h-screen bg-[#F3F6FA] flex flex-col" role="dialog" aria-modal="true" aria-labelledby="modalModTitle">
+
+    <!-- Sticky Modal Header -->
+    <div class="sticky top-0 z-20 bg-white border-b border-[#E6ECF3] shrink-0">
+      <div class="max-w-[1160px] mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
+        <!-- Left: Icon + Title + Badges -->
+        <div id="modalHeaderLeft" class="flex items-center gap-3 min-w-0 flex-1"></div>
+
+        <!-- Right: Status Segmented Control + Close -->
+        <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-between sm:justify-end">
+          <div id="modalStatusToggle" class="inline-flex items-center p-0.5 rounded-xl bg-[#F3F6FA] border border-[#E6ECF3]">
+            <button type="button" data-mstatus="todo" class="mstatus-btn px-3 py-1.5 rounded-lg text-xs font-bold font-bn transition">বাকি</button>
+            <button type="button" data-mstatus="in-progress" class="mstatus-btn px-3 py-1.5 rounded-lg text-xs font-bold font-bn transition">চলছে</button>
+            <button type="button" data-mstatus="done" class="mstatus-btn px-3 py-1.5 rounded-lg text-xs font-bold font-bn transition">সম্পন্ন</button>
+          </div>
+          <button id="modalCloseBtn" type="button" aria-label="Close modal"
+                  class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 flex items-center justify-center transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scrollable Modal Body -->
+    <div id="modalScroll" class="flex-1 overflow-y-auto thin-scroll modal-pop">
+      <div class="max-w-[1160px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <div id="modalBodyGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-5"></div>
+      </div>
+    </div>
+
+    <!-- Sticky Modal Footer -->
+    <div class="bg-white border-t border-[#E6ECF3] shrink-0">
+      <div class="max-w-[1160px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <button id="modalPrevBtn" type="button"
+                class="h-9 px-3.5 rounded-xl bg-[#F3F6FA] hover:bg-slate-200/80 border border-[#E6ECF3] text-xs font-bold text-slate-700 transition disabled:opacity-40 disabled:cursor-not-allowed">
+          ← Prev Module
+        </button>
+        <span class="hidden sm:inline text-[11px] font-medium text-slate-400">
+          Shortcut: <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-600 font-mono">←</kbd>
+          <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-600 font-mono">→</kbd>
+          <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-600 font-mono">Esc</kbd>
+        </span>
+        <button id="modalNextBtn" type="button"
+                class="h-9 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-bold text-white transition disabled:opacity-40 disabled:cursor-not-allowed">
+          Next Module →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'ai_biz_os_workspace_v3';
+      const SIDEBAR_KEY = 'ai_bos_sidebar_collapsed';
+      const USD_TO_INR = 92; // Dec 2026 rate (~₹92.39)
+
+      // =========================================
+      // TIER & MARKET DEMAND DEFINITIONS
+      // =========================================
+      const TIERS = [
+        {
+          id: 'tier1',
+          label: 'Tier 1',
+          title: 'High Demand',
+          subtitle: 'High ROI · Easy to sell',
+          color: '#F97316',
+          softBg: '#FFF7ED',
+          border: '#FDBA74',
+          demandBars: 5,
+          demandTag: '5/5',
+          noteBn: 'বিশ্ববাজারে ছোট ও মাঝারি ব্যবসার সবচেয়ে চাহিদাসম্পন্ন ৩টি মডিউল — সরাসরি টাকা ও সময় বাঁচায়।'
+        },
+        {
+          id: 'tier2',
+          label: 'Tier 2',
+          title: 'Core Business',
+          subtitle: 'Sales, Purchase, CRM, Finance',
+          color: '#2563EB',
+          softBg: '#EFF6FF',
+          border: '#93C5FD',
+          demandBars: 4,
+          demandTag: '4/5',
+          noteBn: 'প্রতিটি ব্যবসার প্রতিদিনের মূল হিসাব, বিলিং ও কাস্টমার পরিচালনার অপরিহার্য মডিউল।'
+        },
+        {
+          id: 'tier3',
+          label: 'Tier 3',
+          title: 'Growth & Ops',
+          subtitle: 'Field Ops, Quote, Warranty',
+          color: '#0D9488',
+          softBg: '#F0FDFA',
+          border: '#5EEAD4',
+          demandBars: 3,
+          demandTag: '3/5',
+          noteBn: 'সার্ভিস কোম্পানি, ইলেকট্রনিক্স ও B2B ব্যবসার দৈনন্দিন অপারেশন অটোমেট করে।'
+        },
+        {
+          id: 'tier4',
+          label: 'Tier 4',
+          title: 'AI & Intelligence',
+          subtitle: 'Assistant, Analytics, HR',
+          color: '#7C3AED',
+          softBg: '#F5F3FF',
+          border: '#C4B5FD',
+          demandBars: 4,
+          demandTag: '4/5',
+          noteBn: 'প্রিমিয়াম অ্যাড-অন ও AI ইন্টেলিজেন্স লেয়ার — সিদ্ধান্ত নেওয়াকে সহজ ও স্মার্ট করে।'
+        },
+        {
+          id: 'foundation',
+          label: 'Foundation',
+          title: 'Base Infra',
+          subtitle: 'Required from Day 1',
+          color: '#475569',
+          softBg: '#F8FAFC',
+          border: '#CBD5E1',
+          demandBars: 5,
+          demandTag: 'Base',
+          noteBn: 'টেকনিক্যাল ফাউন্ডেশন — মাল্টি-টেন্যান্ট ও API হাব হিসেবে শুরু থেকেই তৈরি করতে হবে।'
+        }
+      ];
+
+      const TIER_MAP = {};
+      TIERS.forEach(t => { TIER_MAP[t.id] = t; });
+
+      // =========================================
+      // ALL 17 MODULES DATA (+ MARKET & REVENUE POTENTIAL)
+      // =========================================
+      const MODULES = [
+        {
+          id: 1, priority: 1, tier: 'tier1', demand: 5,
+          shortName: 'AI Inventory',
+          name: 'AI Inventory & Warehouse Management',
+          bnName: 'এআই ইনভেন্টরি ও ওয়্যারহাউস ম্যানেজমেন্ট',
+          service: 'inventory-service',
+          grad: 'linear-gradient(135deg, #FB923C 0%, #EA580C 100%)',
+          shadow: '0 8px 18px -5px rgba(234,88,12,0.45)',
+          demandLabelBn: 'চাহিদা: ৫/৫ · High ROI',
+          revenue: {
+            indiaPrice: 799, indiaRange: '₹399 – ₹1,499', indiaCustomers: 4000000,
+            globalPrice: 39, globalRange: '$19 – $79', globalCustomers: 35000000,
+            segmentBn: 'হোলসেল, ডিস্ট্রিবিউটর, ফার্মেসি, হার্ডওয়্যার, ই-কমার্স ও ম্যানুফ্যাকচারিং SME (একাধিক SKU/গোডাউন)।'
+          },
+          introBn: 'ছোট ও মাঝারি ব্যবসার স্টক, একাধিক গোডাউন, বারকোড এবং AI-ভিত্তিক রি-অর্ডার সাজেশন এক জায়গায় পরিচালনা করার স্মার্ট সিস্টেম। ওভারস্টকিং ও স্টকআউটের ক্ষতি বন্ধ করে।',
+          features: [
+            'Product, category, brand ও barcode management।',
+            'Stock in/out, adjustment ও transfer।',
+            'Multiple warehouse/godown management।',
+            'Low-stock ও expiry alerts।',
+            'AI-based stock prediction ও smart reorder suggestions।',
+            'Dead stock এবং fast-moving product detection।'
+          ],
+          marketBn: 'ই-কমার্স, হোলসেল ও রিটেল ব্যবসায় Katana বা Cin7-এর মতো AI Inventory সফটওয়্যারের বিশ্ববাজারে প্রচুর চাহিদা। এটি আলাদা Micro-SaaS হিসেবেও মাসিক সাবস্ক্রিপশনে বিক্রি করা যায়।',
+          techBn: 'একটি স্বাধীন inventory-service হিসেবে PostgreSQL-এ স্টক লেজার, Redis ক্যাশ, এবং টাইম-সিরিজ ডিমান্ড ফোরকাস্টিং ইভেন্ট (Kafka/RabbitMQ) দিয়ে Sales ও Purchase সার্ভিসের সাথে যুক্ত হবে।',
+          inputs: [5, 2, 16], outputs: [4, 3, 14, 15],
+          svg: `<svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" fill="rgba(255,255,255,0.16)"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`
+        },
+        {
+          id: 2, priority: 2, tier: 'tier1', demand: 5,
+          shortName: 'AI Invoice Match',
+          name: 'AI Invoice & Purchase Matching',
+          bnName: 'এআই ইনভয়েস ও পারচেজ ম্যাচিং',
+          service: 'invoice-match-service',
+          grad: 'linear-gradient(135deg, #FB7185 0%, #E11D48 55%, #EA580C 100%)',
+          shadow: '0 8px 18px -5px rgba(225,29,72,0.45)',
+          demandLabelBn: 'চাহিদা: ৫/৫ · High ROI',
+          revenue: {
+            indiaPrice: 999, indiaRange: '₹499 – ₹1,999', indiaCustomers: 3000000,
+            globalPrice: 49, globalRange: '$29 – $99', globalCustomers: 30000000,
+            segmentBn: 'ফরমাল B2B, ডিস্ট্রিবিউটর, ফ্যাক্টরি ও হোটেল — যাদের মাসে প্রচুর সাপ্লায়ার বিল, PO ও GRN ম্যাচিং করতে হয়।'
+          },
+          introBn: 'PDF বা ছবি থেকে AI দিয়ে সাপ্লায়ার বিল রিড করে Purchase Order ও Goods Received Note-এর সাথে স্বয়ংক্রিয়ভাবে ম্যাচ করে (3-way match)। ওভারবিলিং ও ডুপ্লিকেট ইনভয়েস সাথে সাথে ধরে ফেলে।',
+          features: [
+            'PDF/image থেকে AI invoice data extraction।',
+            'Purchase Order, Goods Received Note এবং Supplier Invoice matching (3-way match)।',
+            'Duplicate invoice detection।',
+            'Quantity ও price mismatch detection।',
+            'Supplier overbilling identification।',
+            'Discrepancy reports এবং approval workflow।'
+          ],
+          marketBn: 'Dext, Tipalti বা Bill.com-এর মতো AP Automation টুলের চাহিদা US, UK ও ইউরোপে অত্যন্ত বেশি। সরাসরি ব্যবসার অতিরিক্ত খরচ বাঁচায় বলে ক্লায়েন্ট দ্রুত কিনতে রাজি হয়।',
+          techBn: 'S3-এ ফাইল আপলোড করে OCR/Vision LLM দিয়ে JSON ডেটা এক্সট্রাকশন। REST API দিয়ে Purchase সার্ভিস থেকে PO/GRN এনে 3-way ম্যাচিং রেজাল্ট Finance-এ পাঠায়।',
+          inputs: [5, 17], outputs: [1, 7, 14],
+          svg: `<svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" fill="rgba(255,255,255,0.16)"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="12" x2="13" y2="12"/><line x1="8" y1="16" x2="11" y2="16"/><circle cx="15.5" cy="15.5" r="2.8" fill="rgba(255,255,255,0.22)"/><path d="m14.4 15.5.8.8 1.5-1.5" stroke-width="2"/></svg>`
+        },
+        {
+          id: 3, priority: 7, tier: 'tier1', demand: 5,
+          shortName: 'WhatsApp & Email',
+          name: 'WhatsApp & Email Automation',
+          bnName: 'হোয়াটসঅ্যাপ ও ইমেইল অটোমেশন',
+          service: 'omnichannel-service',
+          grad: 'linear-gradient(135deg, #10B981 0%, #0D9488 100%)',
+          shadow: '0 8px 18px -5px rgba(16,185,129,0.45)',
+          demandLabelBn: 'চাহিদা: ৫/৫ · High ROI',
+          revenue: {
+            indiaPrice: 699, indiaRange: '₹399 – ₹1,499', indiaCustomers: 6000000,
+            globalPrice: 35, globalRange: '$19 – $69', globalCustomers: 45000000,
+            segmentBn: 'দোকান, ক্লিনিক, D2C ব্র্যান্ড, কোচিং, ট্রাভেল ও B2B ব্যবসা (Meta WhatsApp মেসেজ ফি আলাদা; এটি সাবস্ক্রিপশন চার্জ)।'
+          },
+          introBn: 'WhatsApp এবং Email-কে এক Unified Inbox-এ এনে অর্ডার কনফার্মেশন, পেমেন্ট রিমাইন্ডার, ডেলিভারি আপডেট ও ২৪/৭ AI চ্যাটবট পরিচালনা করার অটোমেশন ইঞ্জিন।',
+          features: [
+            'Automated order confirmation।',
+            'Payment reminders।',
+            'Delivery notifications।',
+            'Product availability responses।',
+            'Customer enquiry management।',
+            'AI chatbot with human handover।',
+            'Email automation & Unified Inbox smart fallback।'
+          ],
+          marketBn: 'ইন্ডিয়া, মিডল ইস্ট ও লাতিন আমেরিকায় WhatsApp এবং US/UK/EU-তে Email — দুটো একসাথে থাকলে এটি Standalone SaaS হিসেবে সবচেয়ে দ্রুত বিক্রি হয়।',
+          techBn: 'সেন্ট্রাল Notification & Messaging মাইক্রোসার্ভিস হিসেবে WhatsApp Cloud API, SES/Resend Email এবং Queue Worker (BullMQ/Celery) ব্যবহার করবে।',
+          inputs: [1, 4, 7, 17], outputs: [6, 8, 9],
+          svg: `<svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a7.5 7.5 0 0 1-11.2 6.5L4 19.5l1.6-4.8A7.5 7.5 0 1 1 21 11.5Z" fill="rgba(255,255,255,0.18)"/><path d="m9 11.5 6-2.5-2.2 6-1.3-2.2L9 11.5Z" fill="#fff" stroke="none"/></svg>`
+        },
+        {
+          id: 4, priority: 4, tier: 'tier2', demand: 4,
+          shortName: 'Sales & Billing',
+          name: 'Sales & Billing Management',
+          bnName: 'সেলস ও বিলিং ম্যানেজমেন্ট',
+          service: 'sales-billing-service',
+          grad: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)',
+          shadow: '0 8px 18px -5px rgba(37,99,235,0.45)',
+          demandLabelBn: 'চাহিদা: ৪/৫ · Core Essential',
+          revenue: {
+            indiaPrice: 399, indiaRange: '₹249 – ₹799', indiaCustomers: 12000000,
+            globalPrice: 25, globalRange: '$15 – $49', globalCustomers: 60000000,
+            segmentBn: 'ভারতের ১.৬৭ কোটি সক্রিয় GST ব্যবসার মধ্যে ডিজিটাল বিলিং ও ইনভয়েসিং প্রয়োজন এমন SME বাজার।'
+          },
+          introBn: 'কোটেশন থেকে সেলস অর্ডার, দ্রুত বিলিং, ক্রেডিট নোট, ট্যাক্স ক্যালকুলেশন ও কাস্টমার পেমেন্ট ট্র্যাকিংয়ের নির্ভরযোগ্য মডিউল।',
+          features: [
+            'Quotation, sales order ও invoice creation।',
+            'Sales return, credit note ও discount management।',
+            'Customer payment tracking।',
+            'Tax calculation ও billing reports।'
+          ],
+          marketBn: 'প্রতিটি ছোট-মাঝারি ব্যবসার প্রতিদিনের বিলিং, GST/VAT ও ইনভয়েস ম্যানেজমেন্টের জন্য এটি অপরিহার্য কোর মডিউল।',
+          techBn: 'ইভেন্ট-ড্রিভেন আর্কিটেকচারে ইনভয়েস তৈরি হলে স্বয়ংক্রিয়ভাবে Inventory-তে স্টক কমে এবং Finance-এ রিসিভেবল এন্ট্রি হয়।',
+          inputs: [1, 6, 8], outputs: [3, 7, 10, 14],
+          svg: `<svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l3-2 3 2 2-2 2 2 3-2 3 2V2l-3 2-3-2-2 2-2-2-3 2Z" fill="rgba(255,255,255,0.16)"/><path d="M9 8h6M9 12h6M11 8l3 8" stroke-width="2"/></svg>`
+        },
+        {
+          id: 5, priority: 3, tier: 'tier2', demand: 4,
+          shortName: 'Purchase',
+          name: 'Purchase & Supplier Management',
+          bnName: 'পারচেজ ও সাপ্লায়ার ম্যানেজমেন্ট',
+          service: 'purchase-service',
+          grad: 'linear-gradient(135deg, #6366F1 0%, #2563EB 100%)',
+          shadow: '0 8px 18px -5px rgba(79,70,229,0.45)',
+          demandLabelBn: 'চাহিদা: ৪/৫ · Core Essential',
+          revenue: {
+            indiaPrice: 599, indiaRange: '₹399 – ₹1,199', indiaCustomers: 3500000,
+            globalPrice: 29, globalRange: '$19 – $59', globalCustomers: 28000000,
+            segmentBn: 'একাধিক সাপ্লায়ার থেকে নিয়মিত কাঁচামাল বা পণ্য ক্রয়কারী হোলসেলার, ম্যানুফ্যাকচারার ও কনস্ট্রাক্টর।'
+          },
+          introBn: 'সাপ্লায়ার ডাটাবেজ, পারচেজ রিকুইজিশন, PO, মাল রিসিভিং (GRN) এবং সাপ্লায়ারদের দামের তুলনা করার সম্পূর্ণ সিস্টেম।',
+          features: [
+            'Supplier database।',
+            'Purchase requisition ও purchase order।',
+            'Goods receiving management।',
+            'Purchase return।',
+            'Supplier payment ও outstanding tracking।',
+            'Supplier price comparison।'
+          ],
+          marketBn: 'হোলসেলার, ডিস্ট্রিবিউটর ও ম্যানুফ্যাকচারারদের সাপ্লায়ার খরচ ও পেমেন্ট কন্ট্রোলের জন্য সরাসরি ব্যবহৃত হয়।',
+          techBn: 'মাল্টি-ভেন্ডর ডাটা মডেল ও PO অ্যাপ্রুভাল ওয়ার্কফ্লো; GRN সম্পন্ন হলে Inventory ও AI Invoice Matching-এ ইভেন্ট পাঠায়।',
+          inputs: [1, 15], outputs: [1, 2, 7, 14],
+          svg: `<svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.6" fill="#fff"/><circle cx="17" cy="20" r="1.6" fill="#fff"/><path d="M3 4h2l2.4 10.2a2 2 0 0 0 2 1.5h7.8a2 2 0 0 0 2-1.6L21 7H7" fill="rgba(255,255,255,0.16)"/></svg>`
+        },
+        {
+          id: 6, priority: 5, tier: 'tier2', demand: 4,
+          shortName: 'CRM',
+          name: 'CRM & Customer Management',
+          bnName: 'সিআরএম ও কাস্টমার ম্যানেজমেন্ট',
+          service: 'crm-service',
+          grad: 'linear-gradient(135deg, #0EA5E9 0%, #4F46E5 100%)',
+          shadow: '0 8px 18px -5px rgba(14,165,233,0.44)',
+          demandLabelBn: 'চাহিদা: ৪/৫ · Core Essential',
+          revenue: {
+            indiaPrice: 599, indiaRange: '₹299 – ₹1,299', indiaCustomers: 5000000,
+            globalPrice: 29, globalRange: '$15 – $59', globalCustomers: 50000000,
+            segmentBn: 'B2B সেলার, এজেন্সি, রিয়েল এস্টেট, ক্লিনিক, অটো ডিলার ও সার্ভিস ব্যবসা (লিড পাইপলাইন ও রিপিট সেলস)।'
+          },
+          introBn: 'কাস্টমার প্রোফাইল, যোগাযোগের ইতিহাস, লিড পাইপলাইন, সেগমেন্টেশন ও ফলো-আপ রিমাইন্ডার এক জায়গায় সাজিয়ে রাখে।',
+          features: [
+            'Customer profiles ও contact history।',
+            'Lead management ও sales pipeline।',
+            'Customer follow-up reminders।',
+            'Customer segmentation।',
+            'Customer purchase history।'
+          ],
+          marketBn: 'রিপিট সেলস বাড়াতে ও লিড লস কমাতে প্রতিটি ব্যবসার CRM দরকার। এটি AI Business OS-এর কাস্টমার ইঞ্জিন।',
+          techBn: 'কাস্টমার টাইমলাইন ও ক্যানবান পাইপলাইন স্টেট; WhatsApp ও Quote মডিউলের সাথে ওয়েবহুক দিয়ে রিয়েল-টাইমে সিঙ্ক থাকে।',
+          inputs: [3, 8], outputs: [4, 8, 15],
+          svg: `<svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4" fill="rgba(255,255,255,0.18)"/><path d="M2.5 19.5a6.5 6.5 0 0 1 13 0" fill="rgba(255,255,255,0.14)"/><path d="M17.5 6.5c.8-1 2.4-.8 2.8.5.4 1.3-.9 2.5-2.8 3.9-1.9-1.4-3.2-2.6-2.8-3.9.4-1.3 2-1.5 2.8-.5z" fill="#fff" stroke="none"/></svg>`
+        },
+        {
+          id: 7, priority: 6, tier: 'tier2', demand: 4,
+          shortName: 'Finance',
+          name: 'Finance & Accounts Management',
+          bnName: 'ফিন্যান্স ও অ্যাকাউন্টস ম্যানেজমেন্ট',
+          service: 'finance-service',
+          grad: 'linear-gradient(135deg, #2563EB 0%, #0D9488 100%)',
+          shadow: '0 8px 18px -5px rgba(13,148,136,0.44)',
+          demandLabelBn: 'চাহিদা: ৪/৫ · Core Essential',
+          revenue: {
+            indiaPrice: 699, indiaRange: '₹399 – ₹1,499', indiaCustomers: 8000000,
+            globalPrice: 35, globalRange: '$19 – $65', globalCustomers: 55000000,
+            segmentBn: 'নিয়মিত আয়-ব্যয়, পাওনা-দেনা, ক্যাশ ফ্লো ও লাভ-ক্ষতির ক্লাউড হিসাব প্রয়োজন এমন ফরমাল SME।'
+          },
+          introBn: 'ব্যবসার আয়-ব্যয়, পাওনা-দেনা, ক্যাশ ফ্লো মনিটরিং, পেমেন্ট রিকনসিলিয়েশন এবং লাভ-ক্ষতির পরিষ্কার হিসাব।',
+          features: [
+            'Income ও expense tracking।',
+            'Accounts payable ও receivable।',
+            'Cash flow monitoring।',
+            'Profit & loss reports।',
+            'Payment reconciliation।'
+          ],
+          marketBn: 'ব্যবসার মালিকের সবচেয়ে বড় প্রশ্ন হলো "কত লাভ হচ্ছে ও কার কাছে টাকা পাওনা?"। অটোমেটেড লেজার থাকায় ম্যানুয়াল অ্যাকাউন্টিং অনেক কমে।',
+          techBn: 'ডাবল-এন্ট্রি লেজার ডাটাবেজ; Sales, Purchase ও HR Payroll থেকে স্বয়ংক্রিয়ভাবে জার্নাল এন্ট্রি গ্রহণ করে।',
+          inputs: [2, 4, 5, 12], outputs: [3, 13, 14, 15],
+          svg: `<svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="3" fill="rgba(255,255,255,0.16)"/><path d="M16 12h5.5"/><circle cx="16.5" cy="12" r="1.2" fill="#fff"/><path d="M6.5 14v-3M9.5 14v-5M12.5 14v-2" stroke-width="2"/></svg>`
+        },
+        {
+          id: 8, priority: 8, tier: 'tier3', demand: 4,
+          shortName: 'Quote & Follow-up',
+          name: 'Quote & Customer Follow-up Automation',
+          bnName: 'কোটেশন ও কাস্টমার ফলো-আপ অটোমেশন',
+          service: 'quote-followup-service',
+          grad: 'linear-gradient(135deg, #14B8A6 0%, #0284C7 100%)',
+          shadow: '0 8px 18px -5px rgba(2,132,199,0.42)',
+          demandLabelBn: 'চাহিদা: ৪/৫ · Growth & B2B',
+          revenue: {
+            indiaPrice: 499, indiaRange: '₹299 – ₹999', indiaCustomers: 2500000,
+            globalPrice: 29, globalRange: '$19 – $59', globalCustomers: 22000000,
+            segmentBn: 'এজেন্সি, ইন্টেরিয়র ডিজাইনার, কন্ট্রাক্টর, ইভেন্ট ও B2B সাপ্লায়ার — যারা কোটেশন পাঠিয়ে ডিল ক্লোজ করে।'
+          },
+          introBn: 'কাস্টমারের এনকোয়ারি থেকে লিড তৈরি, AI কোটেশন জেনারেশন, পেন্ডিং কোট ট্র্যাকিং ও স্বয়ংক্রিয় ফলো-আপ রিমাইন্ডার।',
+          features: [
+            'Customer enquiry থেকে lead creation।',
+            'AI-assisted quotation generation।',
+            'Pending quotation tracking।',
+            'Automatic follow-up scheduling।',
+            'Missed customer enquiry alerts।'
+          ],
+          marketBn: 'B2B, এজেন্সি ও কন্ট্রাক্টর ব্যবসায় ফলো-আপ মিস হলেই ডিল হাতছাড়া হয়। এই মডিউল দ্রুত কনভার্সন রেট বাড়ায়।',
+          techBn: 'শিডিউলড ড্রিপ জব, AI কোট টেমপ্লেট ও CRM লিড সিঙ্ক API দিয়ে পরিচালিত হয়।',
+          inputs: [3, 6], outputs: [4, 6],
+          svg: `<svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="13" height="16" rx="2.5" fill="rgba(255,255,255,0.16)"/><line x1="7.5" y1="9" x2="13.5" y2="9"/><line x1="7.5" y1="13" x2="11.5" y2="13"/><circle cx="17.5" cy="16.5" r="3.4" fill="rgba(255,255,255,0.28)"/><path d="M17.5 15v1.6l1.1.7" stroke-width="1.8"/></svg>`
+        },
+        {
+          id: 9, priority: 9, tier: 'tier3', demand: 4,
+          shortName: 'Work Order',
+          name: 'Work Order & Task Automation',
+          bnName: 'ওয়ার্ক অর্ডার ও টাস্ক অটোমেশন',
+          service: 'workorder-service',
+          grad: 'linear-gradient(135deg, #FBBF24 0%, #D97706 100%)',
+          shadow: '0 8px 18px -5px rgba(217,119,6,0.44)',
+          demandLabelBn: 'চাহিদা: ৪/৫ · Field Service',
+          revenue: {
+            indiaPrice: 799, indiaRange: '₹499 – ₹1,499', indiaCustomers: 1500000,
+            globalPrice: 49, globalRange: '$29 – $99', globalCustomers: 18000000,
+            segmentBn: 'AC/অ্যাপ্লায়েন্স রিপেয়ার, AMC, প্লাম্বিং, ইলেকট্রিক্যাল, CCTV ও ফিল্ড সার্ভিস কোম্পানি (US/UK-তে খুব হাই রেট)।'
+          },
+          introBn: 'Email বা WhatsApp থেকেই জব অর্ডার তৈরি, টেকনিশিয়ান অ্যাসাইন, ছবিসহ কাজের রিপোর্ট ও কাজ শেষে ইনভয়েস ড্রাফট।',
+          features: [
+            'Email/WhatsApp থেকে work order creation।',
+            'Employee/technician assignment।',
+            'Work scheduling ও status tracking।',
+            'Completion reports ও photo uploads।',
+            'Work completion থেকে invoice draft।'
+          ],
+          marketBn: 'US, UK ও অস্ট্রেলিয়ায় প্লাম্বিং, AC রিপেয়ার ও মেইনটেন্যান্স কোম্পানির জন্য Jobber/Housecall Pro-র মতো দারুণ চাহিদা রয়েছে।',
+          techBn: 'জব স্টেট মেশিন, মোবাইল ফটো আপলোড (S3), এবং কাজ শেষে Sales Billing-এ অটো ইনভয়েস ড্রাফট ইভেন্ট।',
+          inputs: [3, 12], outputs: [4, 14],
+          svg: `<svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="12" height="16" rx="2.5" fill="rgba(255,255,255,0.16)"/><path d="M8 2.5h4v3H8z" fill="#fff" stroke="none"/><path d="M7.5 10l1.2 1.2 2.5-2.5M7.5 15h4"/><path d="M18.5 13a2.4 2.4 0 0 0-2 3.8l-1.4 1.4 1.4 1.4 1.4-1.4a2.4 2.4 0 0 0 3.3-3.3l-1.5 1.5-1.3-1.3 1.5-1.5Z" fill="#fff" stroke="none"/></svg>`
+        },
+        {
+          id: 10, priority: 10, tier: 'tier3', demand: 3,
+          shortName: 'Warranty',
+          name: 'Warranty & Returns Management',
+          bnName: 'ওয়ারেন্টি ও রিটার্নস ম্যানেজমেন্ট',
+          service: 'warranty-rma-service',
+          grad: 'linear-gradient(135deg, #34D399 0%, #059669 100%)',
+          shadow: '0 8px 18px -5px rgba(5,150,105,0.42)',
+          demandLabelBn: 'চাহিদা: ৩/৫ · Niche SaaS',
+          revenue: {
+            indiaPrice: 699, indiaRange: '₹399 – ₹1,499', indiaCustomers: 1200000,
+            globalPrice: 39, globalRange: '$25 – $79', globalCustomers: 12000000,
+            segmentBn: 'ইলেকট্রনিক্স, মোবাইল, হার্ডওয়্যার, হোম অ্যাপ্লায়েন্স ও D2C ই-কমার্স ব্র্যান্ড (সিরিয়াল/IMEI ওয়ারেন্টি)।'
+          },
+          introBn: 'ইনভয়েস ও সিরিয়াল নম্বর ভেরিফিকেশন, ওয়ারেন্টি রেজিস্ট্রেশন, রিটার্ন ও রিপেয়ার ট্র্যাকিংয়ের সুশৃঙ্খল সিস্টেম।',
+          features: [
+            'Warranty registration।',
+            'Customer return requests।',
+            'Invoice ও serial number verification।',
+            'Repair/replacement tracking।',
+            'Refund ও warranty expiry alerts।'
+          ],
+          marketBn: 'ইলেকট্রনিক্স, হার্ডওয়্যার, মোবাইল ও ই-কমার্স ব্র্যান্ডগুলোর ফ্রড রিটার্ন ও ওয়ারেন্টি ক্লেম সামলাতে দারুণ নিশ মার্কেট।',
+          techBn: 'সিরিয়াল/IMEI ইনডেক্সড ডাটাবেজ ও RMA টিকেট ফ্লো; Sales ও Inventory-এর সাথে API ভেরিফিকেশন।',
+          inputs: [4, 1], outputs: [7, 3],
+          svg: `<svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4.5 6v5.5c0 4.9 3.2 9 7.5 10 4.3-1 7.5-5.1 7.5-10V6L12 2.5Z" fill="rgba(255,255,255,0.18)"/><path d="m8.8 12.2 2.1 2.1 4.4-4.5" stroke-width="2.2"/></svg>`
+        },
+        {
+          id: 11, priority: 11, tier: 'tier3', demand: 3,
+          shortName: 'Documents',
+          name: 'Document & Expiry Management',
+          bnName: 'ডকুমেন্ট ও এক্সপায়ারি ম্যানেজমেন্ট',
+          service: 'document-vault-service',
+          grad: 'linear-gradient(135deg, #84CC16 0%, #0D9488 100%)',
+          shadow: '0 8px 18px -5px rgba(13,148,136,0.4)',
+          demandLabelBn: 'চাহিদা: ৩/৫ · Micro-SaaS',
+          revenue: {
+            indiaPrice: 399, indiaRange: '₹199 – ₹799', indiaCustomers: 2000000,
+            globalPrice: 19, globalRange: '$12 – $39', globalCustomers: 18000000,
+            segmentBn: 'ক্লিনিক, রেস্তোরাঁ, ট্রান্সপোর্ট ফ্লিট, কনস্ট্রাকশন ও ফ্যাক্টরি (লাইসেন্স, ইনস্যুরেন্স ও চুক্তিপত্র রিনিউয়াল)।'
+          },
+          introBn: 'ট্রেড লাইসেন্স, চুক্তিপত্র ও ইনস্যুরেন্স ডকুমেন্ট সংরক্ষণ এবং AI দিয়ে মেয়াদ শেষ হওয়ার তারিখ বের করে রিমাইন্ডার পাঠানো।',
+          features: [
+            'Licence, agreement ও insurance document storage।',
+            'Document expiry tracking।',
+            'AI-based date extraction।',
+            'Renewal reminders।',
+            'Document history ও audit trail।'
+          ],
+          marketBn: 'ক্লিনিক, রেস্তোরাঁ, ট্রান্সপোর্ট ও কনস্ট্রাকশন কোম্পানির জরিমানা বাঁচাতে এটি সহজ ও লয়াল কাস্টমার-বেস তৈরি করে।',
+          techBn: 'এনক্রিপ্টেড S3 ভল্ট, OCR ডেট এক্সট্রাকশন ও ক্রন-ভিত্তিক রিনিউয়াল রিমাইন্ডার নোটিফিকেশন।',
+          inputs: [16, 17], outputs: [3],
+          svg: `<svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="rgba(255,255,255,0.2)"/><circle cx="12" cy="13" r="3" fill="rgba(255,255,255,0.25)"/><path d="M12 11.7V13l1 .7" stroke-width="1.8"/></svg>`
+        },
+        {
+          id: 12, priority: 12, tier: 'tier4', demand: 3,
+          shortName: 'HR & Staff',
+          name: 'HR & Employee Management',
+          bnName: 'এইচআর ও এমপ্লয়ি ম্যানেজমেন্ট',
+          service: 'hr-payroll-service',
+          grad: 'linear-gradient(135deg, #8B5CF6 0%, #4F46E5 100%)',
+          shadow: '0 8px 18px -5px rgba(109,40,217,0.44)',
+          demandLabelBn: 'চাহিদা: ৩/৫ · Bundle Value',
+          revenue: {
+            indiaPrice: 699, indiaRange: '₹399 – ₹1,499', indiaCustomers: 2500000,
+            globalPrice: 35, globalRange: '$20 – $70', globalCustomers: 25000000,
+            segmentBn: 'কমপক্ষে ৫+ বেতনভুক্ত কর্মী রয়েছে এমন ছোট-মাঝারি কোম্পানি (কোম্পানি প্রতি বেস প্ল্যান, স্টাফ বাড়লে অ্যাড-অন)।'
+          },
+          introBn: 'কর্মীদের প্রোফাইল, ডিপার্টমেন্ট, হাজিরা, ছুটি, রোল-পারমিশন, পারফরম্যান্স ও পেরোল রেকর্ড।',
+          features: [
+            'Employee profiles ও departments।',
+            'Attendance ও leave management।',
+            'Role and permission management।',
+            'Task assignment ও performance tracking।',
+            'Payroll records।'
+          ],
+          marketBn: 'আলাদা HR অ্যাপে প্রতিযোগিতা বেশি হলেও All-in-One Business OS-এর ভেতরে থাকায় কাস্টমার রিটেনশন অনেক বেড়ে যায়।',
+          techBn: 'RBAC পারমিশন সিঙ্ক, হাজিরা লগ ও মাসিক পেরোল ক্যালকুলেশন ইঞ্জিন যা Finance-এ এক্সপেন্স পোস্ট করে।',
+          inputs: [16], outputs: [7, 9, 14],
+          svg: `<svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2.5" fill="rgba(255,255,255,0.16)"/><circle cx="9.5" cy="11" r="2.1" fill="#fff" stroke="none"/><path d="M6.8 15.8a3.2 3.2 0 0 1 5.4 0" stroke-width="1.8"/><line x1="14.5" y1="10" x2="17.5" y2="10"/><line x1="14.5" y1="13.5" x2="17.5" y2="13.5"/></svg>`
+        },
+        {
+          id: 13, priority: 13, tier: 'tier4', demand: 4,
+          shortName: 'AI Assistant',
+          name: 'AI Business Assistant',
+          bnName: 'এআই বিজনেস অ্যাসিস্ট্যান্ট',
+          service: 'ai-assistant-service',
+          grad: 'linear-gradient(135deg, #A855F7 0%, #DB2777 100%)',
+          shadow: '0 8px 18px -5px rgba(219,39,119,0.44)',
+          demandLabelBn: 'চাহিদা: ৪/৫ · AI Upsell',
+          revenue: {
+            indiaPrice: 999, indiaRange: '₹499 – ₹1,999', indiaCustomers: 2000000,
+            globalPrice: 49, globalRange: '$29 – $99', globalCustomers: 22000000,
+            segmentBn: 'প্রিমিয়াম AI অ্যাড-অন হিসেবে বিক্রয়যোগ্য — ডিজিটাল SME মালিকরা এক ক্লিকে রিপোর্ট ও অ্যাকশন চাইলে আপগ্রেড করেন।'
+          },
+          introBn: 'সাধারণ ভাষায় প্রশ্ন করেই ব্যবসার স্টক, সেলস ও ফিন্যান্স রিপোর্ট জানা এবং পারমিশন-ভিত্তিক অটোমেটেড কাজ করানো।',
+          features: [
+            'Natural language business queries।',
+            'Inventory, sales ও finance analysis।',
+            'AI-generated business reports।',
+            'Permission-based business actions।',
+            'Automated workflow execution।'
+          ],
+          marketBn: 'প্রিমিয়াম প্ল্যানে সবচেয়ে আকর্ষণীয় আপসেল ফিচার। মালিক মোবাইলে লিখেই ব্যবসার রিয়েল-টাইম অবস্থা জেনে নিতে পারেন।',
+          techBn: 'ফাংশন-কলিং LLM এজেন্ট, টেন্যান্ট-স্কোপড RAG এবং কঠোর RBAC অ্যাকশন গার্ডরেইল।',
+          inputs: [1, 4, 7, 14], outputs: [3, 16],
+          svg: `<svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none"><path d="M12 3l1.9 5.3L19 10.2l-5.1 1.9L12 17.5l-1.9-5.4L5 10.2l5.1-1.9L12 3Z" fill="#fff"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z" fill="rgba(255,255,255,0.85)"/></svg>`
+        },
+        {
+          id: 14, priority: 14, tier: 'tier4', demand: 4,
+          shortName: 'Analytics',
+          name: 'Business Analytics & Reports',
+          bnName: 'বিজনেস অ্যানালিটিক্স ও রিপোর্টস',
+          service: 'analytics-service',
+          grad: 'linear-gradient(135deg, #6D28D9 0%, #2563EB 100%)',
+          shadow: '0 8px 18px -5px rgba(109,40,217,0.44)',
+          demandLabelBn: 'চাহিদা: ৪/৫ · Decision BI',
+          revenue: {
+            indiaPrice: 599, indiaRange: '₹299 – ₹1,199', indiaCustomers: 2200000,
+            globalPrice: 35, globalRange: '$19 – $69', globalCustomers: 24000000,
+            segmentBn: 'একাধিক ব্রাঞ্চ ও দ্রুত বর্ধনশীল SME যারা KPI, স্টক ভ্যালুয়েশন ও ডেড-স্টক ড্যাশবোর্ড চায়।'
+          },
+          introBn: 'বিক্রি, ক্রয়, লাভ-ক্ষতি, স্টক ভ্যালুয়েশন ও ডেড স্টক রিপোর্টের পরিষ্কার ভিজ্যুয়াল ড্যাশবোর্ড।',
+          features: [
+            'Sales and purchase reports।',
+            'Profit & loss analysis।',
+            'Stock valuation।',
+            'Dead stock reports।',
+            'Customer and supplier performance।',
+            'Business performance dashboard।'
+          ],
+          marketBn: 'এক স্ক্রিনে পুরো ব্যবসার স্বাস্থ্য দেখা গেলে মালিকদের সিদ্ধান্ত নেওয়া সহজ হয় এবং প্ল্যাটফর্মের ভ্যালু বহুগুণ বেড়ে যায়।',
+          techBn: 'Read-replica OLAP ভিউ, মেটেরিয়ালাইজড মেট্রিক্স এবং PDF/Excel এক্সপোর্ট সার্ভিস।',
+          inputs: [1, 2, 4, 5, 7, 9, 12], outputs: [13, 15],
+          svg: `<svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="13" width="3.5" height="7" rx="1" fill="rgba(255,255,255,0.3)" stroke="none"/><rect x="10.2" y="9" width="3.5" height="11" rx="1" fill="rgba(255,255,255,0.55)" stroke="none"/><rect x="16.4" y="5" width="3.5" height="15" rx="1" fill="#fff" stroke="none"/><path d="M4.5 9.5 10 6.5l4.5 2 5-4"/></svg>`
+        },
+        {
+          id: 15, priority: 15, tier: 'tier4', demand: 4,
+          shortName: 'AI Prediction',
+          name: 'AI Prediction & Recommendations',
+          bnName: 'এআই প্রেডিকশন ও রিকমেন্ডেশনস',
+          service: 'ai-prediction-service',
+          grad: 'linear-gradient(135deg, #D946EF 0%, #7C3AED 100%)',
+          shadow: '0 8px 18px -5px rgba(192,38,211,0.44)',
+          demandLabelBn: 'চাহিদা: ৪/৫ · AI Upsell',
+          revenue: {
+            indiaPrice: 899, indiaRange: '₹499 – ₹1,799', indiaCustomers: 1500000,
+            globalPrice: 45, globalRange: '$29 – $89', globalCustomers: 16000000,
+            segmentBn: 'ডিমান্ড ফোরকাস্ট ও ক্যাশ ফ্লো রিস্ক অ্যালার্ট চায় এমন রিটেলার, হোলসেলার ও ই-কমার্স কোম্পানি (প্রিমিয়াম আপসেল)।'
+          },
+          introBn: 'ভবিষ্যৎ স্টক চাহিদা, স্মার্ট ক্রয় সাজেশন, কাস্টমারের কেনার প্যাটার্ন ও ক্যাশ ফ্লো ঝুঁকি পূর্বাভাস।',
+          features: [
+            'Future stock demand prediction।',
+            'Smart purchase recommendations।',
+            'Customer buying pattern analysis।',
+            'Slow-moving stock alerts।',
+            'Cash flow risk indicators।'
+          ],
+          marketBn: 'ভবিষ্যতের ঝুঁকি আগে থেকেই সতর্ক করতে পারা SaaS প্ল্যাটফর্মকে সাধারণ ERP থেকে আলাদা প্রিমিয়াম ক্যাটাগরিতে নিয়ে যায়।',
+          techBn: 'সিজনাল ডিমান্ড ML মডেল, RFM স্কোরিং এবং ক্যাশ-ফ্লো ফোরকাস্টিং ওয়ার্কার।',
+          inputs: [1, 6, 7, 14], outputs: [5, 1, 3],
+          svg: `<svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16c3.2-1 4.8-5.5 8-5.5s4.5 3.5 7.5 1.5l2.5-2"/><path d="M18 8h3v3"/><path d="M7 5l.7 1.6L9.3 7.3 7.7 8 7 9.6 6.3 8 4.7 7.3l1.6-.7L7 5Z" fill="#fff" stroke="none"/></svg>`
+        },
+        {
+          id: 16, priority: 16, tier: 'foundation', demand: 5,
+          shortName: 'Business Admin',
+          name: 'Business Administration',
+          bnName: 'বিজনেস অ্যাডমিনিস্ট্রেশন',
+          service: 'admin-tenant-service',
+          grad: 'linear-gradient(135deg, #64748B 0%, #334155 100%)',
+          shadow: '0 8px 18px -5px rgba(51,65,85,0.42)',
+          demandLabelBn: 'Base · শুরুতেই বানাতে হবে',
+          revenue: {
+            indiaPrice: 299, indiaRange: '₹199 – ₹499 (বেস সিট)', indiaCustomers: 12000000,
+            globalPrice: 19, globalRange: '$12 – $35 (বেস সিট)', globalCustomers: 60000000,
+            segmentBn: 'এটি সাধারণত আলাদা বিক্রি হয় না — সম্পূর্ণ OS বান্ডেলের কোর ফাউন্ডেশন ও অতিরিক্ত ব্রাঞ্চ/রোল অ্যাড-অন হিসেবে আয় ধরা হয়েছে।'
+          },
+          introBn: 'মাল্টি-টেন্যান্ট, ব্রাঞ্চ, ইউজার রোল-পারমিশন, সাবস্ক্রিপশন ও অডিট লগের মূল ভিত্তি। (Foundation হিসেবে শুরুতেই বানাতে হবে)',
+          features: [
+            'Company and branch management।',
+            'Multi-tenant architecture।',
+            'User roles and permissions।',
+            'Subscription management।',
+            'Audit logs and backup।',
+            'Multi-currency and regional settings।'
+          ],
+          marketBn: 'গুরুত্বপূর্ণ নোট: Customer-facing priority নিচে থাকলেও, টেকনিক্যাল ফাউন্ডেশন হিসেবে শুরু থেকেই এটি তৈরি না করলে বিশ্ববাজারে ক্লায়েন্ট ডেটা আইসোলেশন ও সাবস্ক্রিপশন বিলিং করা যাবে না।',
+          techBn: 'টেন্যান্ট-স্কোপড JWT/RBAC, Stripe/Razorpay সাবস্ক্রিপশন বিলিং এবং অটোমেটেড এনক্রিপ্টেড ব্যাকআপ।',
+          inputs: [], outputs: [1, 11, 12, 13, 17],
+          svg: `<svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2" fill="rgba(255,255,255,0.2)"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.41 1.09H21a2 2 0 1 1 0 4h-.09c-.64.07-1.15.49-1.51 1Z"/></svg>`
+        },
+        {
+          id: 17, priority: 17, tier: 'foundation', demand: 5,
+          shortName: 'Integration Hub',
+          name: 'Integration Hub',
+          bnName: 'ইন্টিগ্রেশন হাব',
+          service: 'integration-hub-service',
+          grad: 'linear-gradient(135deg, #0E7490 0%, #1E293B 100%)',
+          shadow: '0 8px 18px -5px rgba(14,116,144,0.44)',
+          demandLabelBn: 'Base · শুরুতেই বানাতে হবে',
+          revenue: {
+            indiaPrice: 399, indiaRange: '₹249 – ₹999 (API প্যাক)', indiaCustomers: 2500000,
+            globalPrice: 25, globalRange: '$15 – $49 (API প্যাক)', globalCustomers: 25000000,
+            segmentBn: 'Shopify, Tally, পেমেন্ট গেটওয়ে ও Webhook কানেক্ট করতে চাওয়া অ্যাডভান্সড SME-দের জন্য API কানেক্টর অ্যাড-অন।'
+          },
+          introBn: 'WhatsApp Business API, Email, পেমেন্ট গেটওয়ে, অ্যাকাউন্টিং, ই-কমার্স ও এক্সটারনাল API/Webhook হাব। (Foundation হিসেবে শুরুতেই বানাতে হবে)',
+          features: [
+            'WhatsApp Business API।',
+            'Email integration।',
+            'Payment gateway integration।',
+            'Accounting software integration।',
+            'E-commerce integration।',
+            'External APIs and webhooks।'
+          ],
+          marketBn: 'গুরুত্বপূর্ণ নোট: Foundation হিসেবে এটি শুরুতেই তৈরি করতে হবে যাতে সব মাইক্রোসার্ভিস নির্বিঘ্নে বাইরের অ্যাপ ও API-র সাথে যোগাযোগ করতে পারে।',
+          techBn: 'API Gateway, Webhook retry queues, OAuth token vault ও কেন্দ্রীয় Event Bus।',
+          inputs: [16], outputs: [2, 3, 11],
+          svg: `<svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.4" fill="rgba(255,255,255,0.28)"/><circle cx="18" cy="6.5" r="2.4" fill="rgba(255,255,255,0.28)"/><circle cx="18" cy="17.5" r="2.4" fill="rgba(255,255,255,0.28)"/><path d="M8.2 10.9 15.7 7.6M8.2 13.1l7.5 3.3"/></svg>`
+        }
+      ];
+
+      const MOD_MAP = {};
+      MODULES.forEach(m => { MOD_MAP[m.id] = m; });
+
+      // =========================================
+      // STATE & PERSISTENCE
+      // =========================================
+      let state = {
+        statuses: {},     // { [id]: 'todo' | 'in-progress' | 'done' }
+        notes: {},        // { [id]: string }
+        view: 'grid',     // 'grid' | 'list'
+        groupByTier: false,
+        sort: 'priority', // 'priority' | 'demand' | 'id'
+        revPeriod: 'monthly' // 'monthly' | 'yearly'
+      };
+
+      let filters = {
+        tier: 'all',      // 'all' | 'tier1' | ...
+        status: 'all',    // 'all' | 'todo' | 'in-progress' | 'done'
+        search: ''
+      };
+
+      let activeModalId = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const p = JSON.parse(raw);
+          if (p && typeof p === 'object') {
+            state.statuses = p.statuses || {};
+            state.notes = p.notes || {};
+            state.view = p.view === 'list' ? 'list' : 'grid';
+            state.groupByTier = Boolean(p.groupByTier);
+            state.sort = ['priority', 'demand', 'id'].includes(p.sort) ? p.sort : 'priority';
+            state.revPeriod = p.revPeriod === 'yearly' ? 'yearly' : 'monthly';
+          }
+        } catch (err) {
+          console.warn('Could not load saved state:', err);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.warn('Could not save state:', err);
+        }
+      }
+
+      function getStatus(id) {
+        return state.statuses[id] || 'todo';
+      }
+
+      function setStatus(id, val) {
+        state.statuses[id] = val;
+        saveState();
+        renderAll();
+        if (activeModalId === id) {
+          syncModalStatusButtons(val);
+        }
+      }
+
+      function cycleStatus(id) {
+        const order = ['todo', 'in-progress', 'done'];
+        const curr = getStatus(id);
+        const next = order[(order.indexOf(curr) + 1) % order.length];
+        setStatus(id, next);
+      }
+
+      // =========================================
+      // NUMBER & REVENUE FORMATTING HELPERS
+      // =========================================
+      function trimNum(val) {
+        if (val >= 100) return Math.round(val).toLocaleString('en-IN');
+        if (val >= 10) return val.toFixed(1).replace(/\.0$/, '');
+        return val.toFixed(2).replace(/\.?0+$/, '');
+      }
+
+      function formatShortCountEn(n) {
+        if (n >= 1000000) return `${trimNum(n / 1000000)}M`;
+        if (n >= 1000) return `${trimNum(n / 1000)}K`;
+        return String(n);
+      }
+
+      function formatCountBn(n) {
+        if (n >= 10000000) return `${trimNum(n / 10000000)} কোটি`;
+        if (n >= 100000) return `${trimNum(n / 100000)} লক্ষ`;
+        return Math.round(n).toLocaleString('en-IN');
+      }
+
+      function formatINRMoneyBn(amount) {
+        if (amount >= 10000000) return `₹${trimNum(amount / 10000000)} কোটি`;
+        if (amount >= 100000) return `₹${trimNum(amount / 100000)} লক্ষ`;
+        return `₹${Math.round(amount).toLocaleString('en-IN')}`;
+      }
+
+      function formatUSDMoney(amount) {
+        if (amount >= 1000000000) return `$${trimNum(amount / 1000000000)}B`;
+        if (amount >= 1000000) return `$${trimNum(amount / 1000000)}M`;
+        if (amount >= 1000) return `$${trimNum(amount / 1000)}K`;
+        return `$${Math.round(amount).toLocaleString('en-US')}`;
+      }
+
+      function buildRevenueCardHTML(m, t) {
+        const r = m.revenue;
+        const mult = state.revPeriod === 'yearly' ? 12 : 1;
+        const unitLabel = state.revPeriod === 'yearly' ? '/বছর' : '/মাস';
+
+        // India math
+        const in1Cust = Math.round(r.indiaCustomers * 0.01);
+        const in2Cust = Math.round(r.indiaCustomers * 0.02);
+        const in1Rev = in1Cust * r.indiaPrice * mult;
+        const in2Rev = in2Cust * r.indiaPrice * mult;
+
+        // Global math
+        const gl1Cust = Math.round(r.globalCustomers * 0.01);
+        const gl2Cust = Math.round(r.globalCustomers * 0.02);
+        const gl1USD = gl1Cust * r.globalPrice * mult;
+        const gl2USD = gl2Cust * r.globalPrice * mult;
+        const gl1INR = gl1USD * USD_TO_INR;
+        const gl2INR = gl2USD * USD_TO_INR;
+
+        // Combined math
+        const totCust = r.indiaCustomers + r.globalCustomers;
+        const tot1Cust = in1Cust + gl1Cust;
+        const tot2Cust = in2Cust + gl2Cust;
+        const tot1INR = in1Rev + gl1INR;
+        const tot2INR = in2Rev + gl2INR;
+
+        // Early-stage reality check
+        const early100In = 100 * r.indiaPrice * mult;
+        const early500In = 500 * r.indiaPrice * mult;
+        const early100GlUSD = 100 * r.globalPrice * mult;
+        const early100GlINR = early100GlUSD * USD_TO_INR;
+
+        return `
+          <div class="bg-white rounded-2xl border border-[#E6ECF3] shadow-xs overflow-hidden">
+            <!-- Header + Period Switcher -->
+            <div class="p-4 sm:px-6 sm:py-4 border-b border-[#EEF2F7] flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-white shadow-xs"
+                      style="background: linear-gradient(135deg, #10B981 0%, #059669 100%);">
+                  <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                  </svg>
+                </span>
+                <div class="min-w-0">
+                  <h3 class="font-bn text-[15px] sm:text-base font-bold text-slate-900 leading-tight">সম্ভাব্য আয় ও মার্কেট সাইজ (India ও Global)</h3>
+                  <p class="font-bn text-xs text-slate-500 mt-0.5 leading-snug">${r.segmentBn}</p>
+                </div>
+              </div>
+
+              <!-- Monthly / Yearly Toggle -->
+              <div class="inline-flex items-center p-0.5 rounded-xl bg-[#F3F6FA] border border-[#E6ECF3] shrink-0">
+                <button type="button" data-rev-period="monthly"
+                  class="rev-period-btn px-3 py-1.5 rounded-lg text-xs font-bold font-bn transition ${
+                    state.revPeriod === 'monthly' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }">মাসিক (MRR)</button>
+                <button type="button" data-rev-period="yearly"
+                  class="rev-period-btn px-3 py-1.5 rounded-lg text-xs font-bold font-bn transition ${
+                    state.revPeriod === 'yearly' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }">বার্ষিক (ARR)</button>
+              </div>
+            </div>
+
+            <!-- Responsive Revenue Table -->
+            <div class="overflow-x-auto thin-scroll">
+              <table class="w-full text-left border-collapse min-w-[680px]">
+                <thead>
+                  <tr class="bg-[#F8FAFC] border-b border-[#E6ECF3] font-bn text-[11px] font-bold text-slate-500">
+                    <th class="py-3 pl-5 pr-3">মার্কেট</th>
+                    <th class="py-3 px-3">মাসিক গড় চার্জ (Sweet Spot)</th>
+                    <th class="py-3 px-3">সম্ভাব্য কাস্টমার (SME)</th>
+                    <th class="py-3 px-3">
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/80">1% ব্যবহার করলে আয়</span>
+                    </th>
+                    <th class="py-3 pl-3 pr-5">
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">2% ব্যবহার করলে আয়</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#EEF2F7] font-bn text-[13px]">
+                  <!-- India Row -->
+                  <tr class="hover:bg-[#F8FAFC]/80 transition">
+                    <td class="py-3.5 pl-5 pr-3 whitespace-nowrap">
+                      <div class="flex items-center gap-2">
+                        <span class="text-base leading-none">🇮🇳</span>
+                        <div>
+                          <div class="font-bold text-slate-900 leading-tight">ভারত (India)</div>
+                          <div class="text-[10.5px] font-sans font-medium text-slate-400">INR Billing (+ GST)</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="py-3.5 px-3 whitespace-nowrap">
+                      <div class="font-extrabold text-slate-900 font-sans">₹${r.indiaPrice.toLocaleString('en-IN')}<span class="text-[11px] font-bn font-medium text-slate-500">/মাস</span></div>
+                      <div class="text-[10.5px] text-slate-400 font-sans">রেঞ্জ: ${r.indiaRange}</div>
+                    </td>
+                    <td class="py-3.5 px-3 whitespace-nowrap">
+                      <div class="font-bold text-slate-800">${formatCountBn(r.indiaCustomers)}</div>
+                      <div class="text-[10.5px] font-sans text-slate-400">(${formatShortCountEn(r.indiaCustomers)} businesses)</div>
+                    </td>
+                    <td class="py-3.5 px-3 whitespace-nowrap">
+                      <div class="font-extrabold text-blue-700 text-[14px]">${formatINRMoneyBn(in1Rev)}<span class="text-[11px] font-medium text-slate-500">${unitLabel}</span></div>
+                      <div class="text-[10.5px] font-sans text-slate-500">${in1Cust.toLocaleString('en-IN')} জন কাস্টমার</div>
+                    </td>
+                    <td class="py-3.5 pl-3 pr-5 whitespace-nowrap">
+                      <div class="font-extrabold text-emerald-700 text-[14px]">${formatINRMoneyBn(in2Rev)}<span class="text-[11px] font-medium text-slate-500">${unitLabel}</span></div>
+                      <div class="text-[10.5px] font-sans text-slate-500">${in2Cust.toLocaleString('en-IN')} জন কাস্টমার</div>
+                    </td>
+                  </tr>
+
+                  <!-- Global World Row -->
+                  <tr class="hover:bg-[#F8FAFC]/80 transition">
+                    <td class="py-3.5 pl-5 pr-3 whitespace-nowrap">
+                      <div class="flex items-center gap-2">
+                        <span class="text-base leading-none">🌍</span>
+                        <div>
+                          <div class="font-bold text-slate-900 leading-tight">বিশ্ববাজার (Global)</div>
+                          <div class="text-[10.5px] font-sans font-medium text-slate-400">US, UK, EU, Middle East</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="py-3.5 px-3 whitespace-nowrap">
+                      <div class="font-extrabold text-slate-900 font-sans">$${r.globalPrice}<span class="text-[11px] font-bn font-medium text-slate-500">/মাস</span> <span class="text-[11px] font-semibold text-slate-500">(≈₹${(r.globalPrice * USD_TO_INR).toLocaleString('en-IN')})</span></div>
+                      <div class="text-[10.5px] text-slate-400 font-sans">রেঞ্জ: ${r.globalRange}</div>
+                    </td>
+                    <td class="py-3.5 px-3 whitespace-nowrap">
+                      <div class="font-bold text-slate-800">${formatCountBn(r.globalCustomers)}</div>
+                      <div class="text-[10.5px] font-sans text-slate-400">(${formatShortCountEn(r.globalCustomers)} businesses)</div>
+                    </td>
+                    <td class="py-3.5 px-3 whitespace-nowrap">
+                      <div class="font-extrabold text-blue-700 text-[14px]">${formatINRMoneyBn(gl1INR)}<span class="text-[11px] font-medium text-slate-500">${unitLabel}</span></div>
+                      <div class="text-[10.5px] font-sans text-slate-500">${formatUSDMoney(gl1USD)} · ${formatCountBn(gl1Cust)} জন</div>
+                    </td>
+                    <td class="py-3.5 pl-3 pr-5 whitespace-nowrap">
+                      <div class="font-extrabold text-emerald-700 text-[14px]">${formatINRMoneyBn(gl2INR)}<span class="text-[11px] font-medium text-slate-500">${unitLabel}</span></div>
+                      <div class="text-[10.5px] font-sans text-slate-500">${formatUSDMoney(gl2USD)} · ${formatCountBn(gl2Cust)} জন</div>
+                    </td>
+                  </tr>
+
+                  <!-- Combined Total Row -->
+                  <tr class="bg-[#F8FAFC] border-t-2 border-[#E6ECF3]">
+                    <td class="py-3 pl-5 pr-3 whitespace-nowrap">
+                      <div class="font-extrabold text-slate-900">মোট (India + Global)</div>
+                      <div class="text-[10.5px] font-sans font-semibold text-slate-400">Combined Potential</div>
+                    </td>
+                    <td class="py-3 px-3 whitespace-nowrap text-xs font-semibold text-slate-500">
+                      মিশ্র বাজার গড়
+                    </td>
+                    <td class="py-3 px-3 whitespace-nowrap">
+                      <div class="font-extrabold text-slate-900">${formatCountBn(totCust)}</div>
+                      <div class="text-[10.5px] font-sans text-slate-400">(${formatShortCountEn(totCust)} total)</div>
+                    </td>
+                    <td class="py-3 px-3 whitespace-nowrap">
+                      <div class="font-extrabold text-slate-900 text-[14px]">${formatINRMoneyBn(tot1INR)}<span class="text-[11px] font-medium text-slate-500">${unitLabel}</span></div>
+                      <div class="text-[10.5px] font-sans text-slate-500">${formatCountBn(tot1Cust)} জন মোট কাস্টমার</div>
+                    </td>
+                    <td class="py-3 pl-3 pr-5 whitespace-nowrap">
+                      <div class="font-extrabold text-emerald-800 text-[14px]">${formatINRMoneyBn(tot2INR)}<span class="text-[11px] font-medium text-slate-500">${unitLabel}</span></div>
+                      <div class="text-[10.5px] font-sans text-slate-500">${formatCountBn(tot2Cust)} জন মোট কাস্টমার</div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Early-Stage Reality Check Strip + Footnote -->
+            <div class="p-4 sm:px-6 bg-[#F8FAFC]/70 border-t border-[#EEF2F7] space-y-2.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bn text-[11px] font-bold text-slate-700 mr-1">🎯 বাস্তব প্রাথমিক লক্ষ্য (Early Stage):</span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#E6ECF3] text-[11.5px] font-semibold text-slate-700 font-bn">
+                  🇮🇳 ১০০ কাস্টমার: <strong class="text-slate-900">${formatINRMoneyBn(early100In)}${unitLabel}</strong>
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#E6ECF3] text-[11.5px] font-semibold text-slate-700 font-bn">
+                  🇮🇳 ৫০০ কাস্টমার: <strong class="text-slate-900">${formatINRMoneyBn(early500In)}${unitLabel}</strong>
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200/90 text-[11.5px] font-semibold text-emerald-800 font-bn">
+                  🌍 ১০০ গ্লোবাল কাস্টমার: <strong class="text-emerald-900">${formatUSDMoney(early100GlUSD)} (≈${formatINRMoneyBn(early100GlINR)})${unitLabel}</strong>
+                </span>
+              </div>
+              <p class="font-bn text-[11px] text-slate-500 leading-relaxed">
+                <strong>নোট:</strong> নতুন SaaS-এর জন্য ১%–২% মার্কেট শেয়ার অনেক বড় লক্ষ্য — শুরুতে ১০০–৫০০ পেইং কাস্টমার ধরাই বাস্তবসম্মত। ভিত্তি: ভারতের মোট Udyam+UAP ১০.৪৬ কোটি ও সক্রিয় GST ব্যবসা ~১.৬৭ কোটি (২০২৬), বিশ্বজুড়ে মোট SME ~৪০ কোটি (WEF)। প্রতিটি মডিউলের জন্য কেবল ডিজিটাল-যোগ্য প্রাসঙ্গিক SME সংখ্যা ধরা হয়েছে। বিনিময় হার: $1 ≈ ₹${USD_TO_INR} (ডিসেম্বর ২০২৬)।
+              </p>
+            </div>
+          </div>
+        `;
+      }
+
+      // =========================================
+      // DEMAND METER & BADGE HELPERS
+      // =========================================
+      function demandMeterHTML(score, color, compact) {
+        const h = compact ? 'h-1.5' : 'h-2';
+        const w = compact ? 'w-2.5' : 'w-3';
+        let bars = '';
+        for (let i = 1; i <= 5; i++) {
+          bars += `<span class="${w} ${h} rounded-sm" style="background:${i <= score ? color : '#E2E8F0'}"></span>`;
+        }
+        return `<span class="inline-flex items-center gap-[3px]" aria-label="Demand ${score} of 5">${bars}</span>`;
+      }
+
+      function statusBadgeHTML(st) {
+        if (st === 'done') {
+          return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ Done</span>`;
+        }
+        if (st === 'in-progress') {
+          return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>In Progress</span>`;
+        }
+        return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">Todo</span>`;
+      }
+
+      function getFilteredModules() {
+        const q = filters.search.trim().toLowerCase();
+        const arr = MODULES.filter(m => {
+          if (filters.tier !== 'all' && m.tier !== filters.tier) return false;
+          if (filters.status !== 'all' && getStatus(m.id) !== filters.status) return false;
+          if (!q) return true;
+          return [m.shortName, m.name, m.bnName, m.service, m.introBn, ...m.features]
+            .join(' ').toLowerCase().includes(q);
+        });
+
+        arr.sort((a, b) => {
+          if (state.sort === 'demand') return (b.demand - a.demand) || (a.priority - b.priority);
+          if (state.sort === 'id') return a.id - b.id;
+          return a.priority - b.priority;
+        });
+        return arr;
+      }
+
+      // =========================================
+      // DOM REFERENCES
+      // =========================================
+      const sidebarRail = document.getElementById('sidebarRail');
+      const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+      const sidebarToggleBtn = document.getElementById('sidebarToggleBtn');
+      const collapseSidebarDesktopBtn = document.getElementById('collapseSidebarDesktopBtn');
+      const closeSidebarBtn = document.getElementById('closeSidebarBtn');
+      const headerProgressPill = document.getElementById('headerProgressPill');
+      const headerActiveFilterChip = document.getElementById('headerActiveFilterChip');
+      const headerActiveFilterText = document.getElementById('headerActiveFilterText');
+      const overallRing = document.getElementById('overallRing');
+      const overallPctText = document.getElementById('overallPctText');
+      const overallDoneText = document.getElementById('overallDoneText');
+      const overallSubCounts = document.getElementById('overallSubCounts');
+      const barDone = document.getElementById('barDone');
+      const barProg = document.getElementById('barProg');
+
+      const allModulesBtn = document.getElementById('allModulesBtn');
+      const tierCardsList = document.getElementById('tierCardsList');
+      const statusFilterList = document.getElementById('statusFilterList');
+
+      const resetProgressBtn = document.getElementById('resetProgressBtn');
+      const resetConfirmBar = document.getElementById('resetConfirmBar');
+      const resetCancelBtn = document.getElementById('resetCancelBtn');
+      const resetConfirmBtn = document.getElementById('resetConfirmBtn');
+
+      const headerBreadcrumb = document.getElementById('headerBreadcrumb');
+      const searchInput = document.getElementById('searchInput');
+      const searchClearBtn = document.getElementById('searchClearBtn');
+      const sortSelect = document.getElementById('sortSelect');
+      const sortSelectMobile = document.getElementById('sortSelectMobile');
+      const groupToggleBtn = document.getElementById('groupToggleBtn');
+      const groupToggleMobile = document.getElementById('groupToggleMobile');
+      const btnGrid = document.getElementById('btnGrid');
+      const btnList = document.getElementById('btnList');
+
+      const contextBanner = document.getElementById('contextBanner');
+      const contextBadge = document.getElementById('contextBadge');
+      const contextCount = document.getElementById('contextCount');
+      const contextNoteBn = document.getElementById('contextNoteBn');
+      const contextResetBtn = document.getElementById('contextResetBtn');
+
+      const modulesArea = document.getElementById('modulesArea');
+
+      const detailModal = document.getElementById('detailModal');
+      const modalHeaderLeft = document.getElementById('modalHeaderLeft');
+      const modalScroll = document.getElementById('modalScroll');
+      const modalBodyGrid = document.getElementById('modalBodyGrid');
+      const modalCloseBtn = document.getElementById('modalCloseBtn');
+      const modalPrevBtn = document.getElementById('modalPrevBtn');
+      const modalNextBtn = document.getElementById('modalNextBtn');
+
+      // =========================================
+      // SIDEBAR RENDER
+      // =========================================
+      function renderSidebar() {
+        const done = MODULES.filter(m => getStatus(m.id) === 'done').length;
+        const prog = MODULES.filter(m => getStatus(m.id) === 'in-progress').length;
+        const todo = MODULES.length - done - prog;
+        const pct = Math.round((done / MODULES.length) * 100);
+        const circ = 2 * Math.PI * 18; // ~113.1
+
+        overallRing.style.strokeDashoffset = (circ * (1 - done / MODULES.length)).toFixed(2);
+        overallPctText.textContent = pct + '%';
+        overallDoneText.textContent = `${done} / 17 Done`;
+        overallSubCounts.textContent = `${prog} running · ${todo} todo`;
+        barDone.style.width = ((done / 17) * 100).toFixed(1) + '%';
+        barProg.style.width = ((prog / 17) * 100).toFixed(1) + '%';
+
+        // All Modules button active style
+        const allActive = filters.tier === 'all';
+        allModulesBtn.className = `w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-left transition ${
+          allActive
+            ? 'bg-white border-slate-900/20 shadow-sm ring-1 ring-slate-900/5'
+            : 'bg-transparent border-transparent hover:bg-[#F8FAFC]'
+        }`;
+
+        // Tier Cards
+        tierCardsList.innerHTML = TIERS.map(t => {
+          const mods = MODULES.filter(m => m.tier === t.id);
+          const tDone = mods.filter(m => getStatus(m.id) === 'done').length;
+          const tPct = mods.length ? (tDone / mods.length) * 100 : 0;
+          const active = filters.tier === t.id;
+
+          return `
+            <button type="button" data-tier-card="${t.id}"
+              class="w-full text-left rounded-2xl p-3 border transition ${
+                active ? 'bg-white shadow-md' : 'bg-[#F8FAFC] hover:bg-white border-[#E6ECF3] hover:border-slate-300'
+              }"
+              style="${active ? `border-color:${t.color}; box-shadow: 0 6px 16px -6px ${t.color}55;` : ''}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${t.color};"></span>
+                  <div class="min-w-0">
+                    <div class="text-xs font-extrabold text-slate-900 leading-tight truncate">${t.label} · ${t.title}</div>
+                    <div class="text-[10px] font-medium text-slate-500 truncate mt-0.5">${t.subtitle}</div>
+                  </div>
+                </div>
+                <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold shrink-0"
+                      style="background:${t.softBg}; color:${t.color};">${mods.length}</span>
+              </div>
+
+              <div class="mt-2.5 flex items-center justify-between gap-2">
+                ${demandMeterHTML(t.demandBars, t.color, true)}
+                <span class="text-[10px] font-bold text-slate-500">${t.demandTag} · ${tDone}/${mods.length}</span>
+              </div>
+
+              <div class="mt-1.5 h-1 w-full rounded-full bg-slate-200/80 overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-300" style="width:${tPct.toFixed(1)}%; background:${t.color};"></div>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        tierCardsList.querySelectorAll('[data-tier-card]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            filters.tier = btn.getAttribute('data-tier-card');
+            closeMobileSidebar();
+            renderAll();
+          });
+        });
+
+        // Status Filter Rows
+        const statusDefs = [
+          { id: 'all', label: 'All Status', dot: '#64748B', count: MODULES.length },
+          { id: 'todo', label: 'Not Started', dot: '#94A3B8', count: todo },
+          { id: 'in-progress', label: 'In Progress', dot: '#F59E0B', count: prog },
+          { id: 'done', label: 'Completed', dot: '#10B981', count: done }
+        ];
+
+        statusFilterList.innerHTML = statusDefs.map(s => {
+          const active = filters.status === s.id;
+          return `
+            <button type="button" data-status-filter="${s.id}"
+              class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition ${
+                active ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-[#F8FAFC] hover:text-slate-900'
+              }">
+              <span class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full" style="background:${s.dot};"></span>
+                <span>${s.label}</span>
+              </span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+              }">${s.count}</span>
+            </button>
+          `;
+        }).join('');
+
+        statusFilterList.querySelectorAll('[data-status-filter]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            filters.status = btn.getAttribute('data-status-filter');
+            closeMobileSidebar();
+            renderAll();
+          });
+        });
+      }
+
+      // =========================================
+      // TOP CONTROLS & CONTEXT BANNER
+      // =========================================
+      function renderControls() {
+        sortSelect.value = state.sort;
+        sortSelectMobile.value = state.sort;
+
+        // Grid/List buttons
+        if (state.view === 'grid') {
+          btnGrid.className = 'h-8 w-8 rounded-lg flex items-center justify-center bg-white text-slate-900 shadow-xs transition';
+          btnList.className = 'h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-800 transition';
+        } else {
+          btnList.className = 'h-8 w-8 rounded-lg flex items-center justify-center bg-white text-slate-900 shadow-xs transition';
+          btnGrid.className = 'h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-800 transition';
+        }
+
+        // Group Toggle styling
+        const groupActive = state.groupByTier && state.view === 'grid';
+        groupToggleBtn.className = `hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-semibold transition shrink-0 ${
+          state.view !== 'grid' ? 'opacity-45 pointer-events-none bg-slate-50 border-slate-200 text-slate-400' :
+          groupActive ? 'bg-slate-900 text-white border-slate-900' : 'bg-[#F3F6FA] hover:bg-slate-100 text-slate-700 border-[#E6ECF3]'
+        }`;
+        groupToggleMobile.className = `sm:hidden h-9 px-3 rounded-xl border text-xs font-semibold transition shrink-0 ${
+          state.view !== 'grid' ? 'opacity-45 pointer-events-none bg-slate-50 border-slate-200 text-slate-400' :
+          groupActive ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-[#E6ECF3]'
+        }`;
+      }
+
+      function renderContext(list) {
+        const done = MODULES.filter(m => getStatus(m.id) === 'done').length;
+        const isDesktop = window.innerWidth >= 1024;
+        const isCollapsed = document.body.classList.contains('sidebar-collapsed');
+
+        headerProgressPill.textContent = `${done}/17 Done`;
+        headerProgressPill.classList.toggle('hidden', !(isDesktop && isCollapsed));
+        headerProgressPill.classList.toggle('inline-flex', isDesktop && isCollapsed);
+
+        if (isDesktop && isCollapsed && filters.tier !== 'all') {
+          const t = TIER_MAP[filters.tier];
+          headerActiveFilterText.textContent = `${t.label} · ${t.title}`;
+          headerActiveFilterChip.style.background = t.color;
+          headerActiveFilterChip.classList.remove('hidden');
+          headerActiveFilterChip.classList.add('inline-flex');
+        } else {
+          headerActiveFilterChip.classList.add('hidden');
+          headerActiveFilterChip.classList.remove('inline-flex');
+        }
+
+        if (filters.tier === 'all') {
+          headerBreadcrumb.textContent = `All Modules · ${list.length} shown`;
+          contextBanner.classList.add('hidden');
+        } else {
+          const t = TIER_MAP[filters.tier];
+          headerBreadcrumb.textContent = `${t.label} · ${t.title} (${list.length})`;
+          contextBanner.classList.remove('hidden');
+          contextBadge.style.background = t.color;
+          contextBadge.textContent = `${t.label} · ${t.title}`;
+          contextCount.textContent = `${list.length} module${list.length !== 1 ? 's' : ''}`;
+          contextNoteBn.textContent = t.noteBn;
+        }
+      }
+
+      // =========================================
+      // SIDEBAR TOGGLE (DESKTOP COLLAPSE + MOBILE DRAWER)
+      // =========================================
+      let sidebarCollapsed = false;
+
+      function loadSidebarPref() {
+        try {
+          sidebarCollapsed = localStorage.getItem(SIDEBAR_KEY) === '1';
+        } catch (err) {
+          sidebarCollapsed = false;
+        }
+        applySidebarState();
+      }
+
+      function saveSidebarPref() {
+        try {
+          localStorage.setItem(SIDEBAR_KEY, sidebarCollapsed ? '1' : '0');
+        } catch (err) {
+          console.warn('Could not save sidebar state:', err);
+        }
+      }
+
+      function applySidebarState() {
+        const isDesktop = window.innerWidth >= 1024;
+        document.body.classList.toggle('sidebar-collapsed', sidebarCollapsed);
+        const expanded = isDesktop ? !sidebarCollapsed : !sidebarRail.classList.contains('-translate-x-full');
+        const label = expanded ? 'সাইডবার লুকান (Ctrl+B)' : 'সাইডবার দেখান (Ctrl+B)';
+        sidebarToggleBtn.setAttribute('aria-expanded', String(expanded));
+        sidebarToggleBtn.setAttribute('aria-label', label);
+        sidebarToggleBtn.setAttribute('title', label);
+        renderContext(getFilteredModules());
+      }
+
+      function openMobileSidebar() {
+        sidebarRail.classList.remove('-translate-x-full');
+        sidebarBackdrop.classList.remove('hidden');
+        applySidebarState();
+      }
+
+      function closeMobileSidebar() {
+        sidebarRail.classList.add('-translate-x-full');
+        sidebarBackdrop.classList.add('hidden');
+        applySidebarState();
+      }
+
+      function toggleSidebar() {
+        if (window.innerWidth >= 1024) {
+          sidebarCollapsed = !sidebarCollapsed;
+          saveSidebarPref();
+          applySidebarState();
+        } else {
+          const isOpen = !sidebarRail.classList.contains('-translate-x-full');
+          if (isOpen) closeMobileSidebar();
+          else openMobileSidebar();
+        }
+      }
+
+      sidebarToggleBtn.addEventListener('click', toggleSidebar);
+      collapseSidebarDesktopBtn.addEventListener('click', () => {
+        sidebarCollapsed = true;
+        saveSidebarPref();
+        applySidebarState();
+      });
+      closeSidebarBtn.addEventListener('click', closeMobileSidebar);
+      sidebarBackdrop.addEventListener('click', closeMobileSidebar);
+
+      headerActiveFilterChip.addEventListener('click', () => {
+        filters.tier = 'all';
+        renderAll();
+      });
+
+      window.addEventListener('resize', applySidebarState);
+
+      // =========================================
+      // MODULES LAUNCHER RENDER (GRID & LIST)
+      // =========================================
+      function gridTileHTML(m) {
+        const st = getStatus(m.id);
+        const t = TIER_MAP[m.tier];
+        let badge = '';
+        if (st === 'done') {
+          badge = `<span class="absolute -top-1.5 -right-1.5 z-10 w-5 h-5 rounded-full bg-emerald-500 text-white border-2 border-white flex items-center justify-center text-[10px] font-extrabold shadow-sm" title="Completed">✓</span>`;
+        } else if (st === 'in-progress') {
+          badge = `<span class="absolute -top-1 -right-1 z-10 w-3.5 h-3.5 rounded-full bg-amber-400 border-2 border-white shadow-sm pulse-dot" title="In Progress"></span>`;
+        }
+
+        return `
+          <button type="button" data-open-id="${m.id}"
+            class="launcher-item group flex flex-col items-center text-center focus:outline-none">
+            <div class="relative mb-2">
+              <div class="squircle w-[58px] h-[58px] sm:w-[64px] sm:h-[64px]"
+                   style="background:${m.grad}; box-shadow:${m.shadow};">
+                ${m.svg}
+              </div>
+              ${badge}
+            </div>
+            <span class="text-[12px] font-bold text-slate-800 group-hover:text-blue-600 leading-tight line-clamp-2 max-w-[104px] transition-colors">${m.shortName}</span>
+            <span class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold"
+                  style="background:${t.softBg}; color:${t.color};">P${m.priority}</span>
+          </button>
+        `;
+      }
+
+      function renderModules() {
+        const list = getFilteredModules();
+        renderContext(list);
+
+        if (!list.length) {
+          modulesArea.innerHTML = `
+            <div class="bg-white rounded-2xl border border-[#E6ECF3] p-10 text-center shadow-xs">
+              <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+                </svg>
+              </div>
+              <h3 class="text-sm font-extrabold text-slate-900">No matching modules found</h3>
+              <p class="font-bn text-xs text-slate-500 mt-1">ফিল্টার বা সার্চ পরিবর্তন করে আবার চেষ্টা করুন।</p>
+              <button type="button" id="emptyResetBtn"
+                class="mt-4 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-bold text-white transition">
+                Show All Modules
+              </button>
+            </div>
+          `;
+          const emptyResetBtn = document.getElementById('emptyResetBtn');
+          if (emptyResetBtn) {
+            emptyResetBtn.addEventListener('click', () => {
+              filters.tier = 'all';
+              filters.status = 'all';
+              filters.search = '';
+              searchInput.value = '';
+              searchClearBtn.classList.add('hidden');
+              searchClearBtn.classList.remove('flex');
+              renderAll();
+            });
+          }
+          return;
+        }
+
+        if (state.view === 'grid') {
+          if (state.groupByTier && filters.tier === 'all') {
+            modulesArea.innerHTML = TIERS.map(t => {
+              const group = list.filter(m => m.tier === t.id);
+              if (!group.length) return '';
+              return `
+                <div class="mb-7 last:mb-0">
+                  <div class="flex items-center justify-between gap-3 mb-4 pb-2 border-b border-[#E6ECF3]">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${t.color};"></span>
+                      <h2 class="text-xs sm:text-[13px] font-extrabold text-slate-900 truncate">${t.label} · ${t.title}</h2>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
+                            style="background:${t.softBg}; color:${t.color};">${group.length}</span>
+                    </div>
+                    <div class="hidden sm:flex items-center gap-2 shrink-0">
+                      ${demandMeterHTML(t.demandBars, t.color, true)}
+                      <span class="text-[10px] font-bold text-slate-500">${t.demandTag}</span>
+                    </div>
+                  </div>
+                  <div class="app-grid">
+                    ${group.map(gridTileHTML).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('');
+          } else {
+            modulesArea.innerHTML = `<div class="app-grid">${list.map(gridTileHTML).join('')}</div>`;
+          }
+        } else {
+          // Structured List View (+ Est. Price column)
+          modulesArea.innerHTML = `
+            <div class="bg-white rounded-2xl border border-[#E6ECF3] overflow-hidden shadow-xs">
+              <div class="overflow-x-auto thin-scroll">
+                <table class="w-full text-left border-collapse min-w-[760px]">
+                  <thead>
+                    <tr class="bg-[#F8FAFC] border-b border-[#E6ECF3] text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                      <th class="py-3 pl-4 pr-3">Module</th>
+                      <th class="py-3 px-3">Tier</th>
+                      <th class="py-3 px-3">Demand</th>
+                      <th class="py-3 px-3">Est. Price/Mo</th>
+                      <th class="py-3 px-3 text-center">Priority</th>
+                      <th class="py-3 pl-3 pr-4 text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-[#EEF2F7]">
+                    ${list.map(m => {
+                      const t = TIER_MAP[m.tier];
+                      const st = getStatus(m.id);
+                      return `
+                        <tr class="hover:bg-[#F8FAFC] transition cursor-pointer" data-row-open="${m.id}">
+                          <td class="py-3 pl-4 pr-3">
+                            <div class="flex items-center gap-3">
+                              <div class="squircle w-[38px] h-[38px] shrink-0" style="border-radius:12px; background:${m.grad}; box-shadow:${m.shadow};">
+                                <span class="scale-[0.72] flex">${m.svg}</span>
+                              </div>
+                              <div class="min-w-0">
+                                <div class="text-[13px] font-bold text-slate-900 truncate">${m.name}</div>
+                                <div class="font-bn text-[11.5px] text-slate-500 truncate">${m.bnName}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td class="py-3 px-3 whitespace-nowrap">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border"
+                                  style="background:${t.softBg}; color:${t.color}; border-color:${t.border};">
+                              ${t.label}
+                            </span>
+                          </td>
+                          <td class="py-3 px-3 whitespace-nowrap">
+                            <div class="flex items-center gap-2">
+                              ${demandMeterHTML(m.demand, t.color, true)}
+                              <span class="text-[11px] font-bold text-slate-600">${m.demand}/5</span>
+                            </div>
+                          </td>
+                          <td class="py-3 px-3 whitespace-nowrap">
+                            <div class="text-[11.5px] font-bold text-slate-800">₹${m.revenue.indiaPrice} <span class="text-slate-300 font-normal">·</span> <span class="text-emerald-700">$${m.revenue.globalPrice}</span></div>
+                          </td>
+                          <td class="py-3 px-3 text-center whitespace-nowrap">
+                            <span class="inline-flex px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-extrabold">P${m.priority}</span>
+                          </td>
+                          <td class="py-3 pl-3 pr-4 text-right whitespace-nowrap">
+                            <button type="button" data-cycle-status="${m.id}" title="Click to change status" class="hover:opacity-85 transition">
+                              ${statusBadgeHTML(st)}
+                            </button>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        }
+
+        // Bind clicks
+        modulesArea.querySelectorAll('[data-open-id]').forEach(el => {
+          el.addEventListener('click', () => openModal(Number(el.getAttribute('data-open-id'))));
+        });
+        modulesArea.querySelectorAll('[data-row-open]').forEach(tr => {
+          tr.addEventListener('click', (e) => {
+            if (e.target.closest('[data-cycle-status]')) return;
+            openModal(Number(tr.getAttribute('data-row-open')));
+          });
+        });
+        modulesArea.querySelectorAll('[data-cycle-status]').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            cycleStatus(Number(btn.getAttribute('data-cycle-status')));
+          });
+        });
+      }
+
+      function renderAll() {
+        renderSidebar();
+        renderControls();
+        renderModules();
+      }
+
+      // =========================================
+      // FULL-SCREEN MODAL
+      // =========================================
+      function syncModalStatusButtons(st) {
+        document.querySelectorAll('.mstatus-btn').forEach(btn => {
+          const val = btn.getAttribute('data-mstatus');
+          btn.className = 'mstatus-btn px-3 py-1.5 rounded-lg text-xs font-bold font-bn transition';
+          if (val === st) {
+            if (val === 'done') btn.classList.add('bg-emerald-500', 'text-white', 'shadow-xs');
+            else if (val === 'in-progress') btn.classList.add('bg-amber-400', 'text-slate-900', 'shadow-xs');
+            else btn.classList.add('bg-slate-900', 'text-white', 'shadow-xs');
+          } else {
+            btn.classList.add('text-slate-500', 'hover:text-slate-900');
+          }
+        });
+      }
+
+      function connectedChipHTML(id) {
+        const cm = MOD_MAP[id];
+        if (!cm) return '';
+        return `
+          <button type="button" data-jump-id="${cm.id}"
+            class="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-[#F8FAFC] hover:bg-blue-50 border border-[#E6ECF3] hover:border-blue-300 text-xs font-semibold text-slate-700 hover:text-blue-700 transition">
+            <span class="squircle w-6 h-6 shrink-0" style="border-radius:8px; background:${cm.grad};">
+              <span class="scale-[0.45] flex">${cm.svg}</span>
+            </span>
+            <span>P${cm.priority} · ${cm.shortName}</span>
+          </button>
+        `;
+      }
+
+      function bindRevenueCardEvents(m, t) {
+        const revContainer = document.getElementById('modalRevenueContainer');
+        if (!revContainer) return;
+        revContainer.querySelectorAll('[data-rev-period]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const p = btn.getAttribute('data-rev-period');
+            if (state.revPeriod === p) return;
+            state.revPeriod = p;
+            saveState();
+            revContainer.innerHTML = buildRevenueCardHTML(m, t);
+            bindRevenueCardEvents(m, t);
+          });
+        });
+      }
+
+      function openModal(id) {
+        const m = MOD_MAP[id];
+        if (!m) return;
+        activeModalId = id;
+        const t = TIER_MAP[m.tier];
+        const st = getStatus(m.id);
+
+        modalHeaderLeft.innerHTML = `
+          <div class="squircle w-11 h-11 sm:w-12 sm:h-12 shrink-0" style="border-radius:14px; background:${m.grad}; box-shadow:${m.shadow};">
+            <span class="scale-[0.82] flex">${m.svg}</span>
+          </div>
+          <div class="min-w-0">
+            <h2 id="modalModTitle" class="text-sm sm:text-lg font-extrabold text-slate-900 truncate leading-tight">${m.name}</h2>
+            <div class="flex flex-wrap items-center gap-2 mt-0.5">
+              <span class="font-bn text-xs font-semibold text-blue-600 truncate">${m.bnName}</span>
+              <span class="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border" style="background:${t.softBg}; color:${t.color}; border-color:${t.border};">${t.label}</span>
+              <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-700">Priority P${m.priority}</span>
+              <span class="hidden lg:inline-flex items-center gap-1.5 ml-1">
+                ${demandMeterHTML(m.demand, t.color, true)}
+                <span class="font-bn text-[11px] font-bold text-slate-600">${m.demandLabelBn}</span>
+              </span>
+            </div>
+          </div>
+        `;
+
+        syncModalStatusButtons(st);
+
+        // Prev / Next respects current active filter
+        const currentList = getFilteredModules();
+        const idx = currentList.findIndex(x => x.id === id);
+        modalPrevBtn.disabled = idx <= 0;
+        modalNextBtn.disabled = idx === -1 || idx >= currentList.length - 1;
+
+        const inputsHTML = m.inputs.length
+          ? m.inputs.map(connectedChipHTML).join('')
+          : `<span class="font-bn text-xs text-slate-400">কোনো পূর্ববর্তী নির্ভরতা নেই (Foundation শুরু)</span>`;
+        const outputsHTML = m.outputs.length
+          ? m.outputs.map(connectedChipHTML).join('')
+          : `<span class="font-bn text-xs text-slate-400">এটি চূড়ান্ত আউটপুট মডিউল</span>`;
+
+        modalBodyGrid.innerHTML = `
+          <!-- FULL-WIDTH REVENUE & MARKET POTENTIAL TABLE -->
+          <div id="modalRevenueContainer" class="lg:col-span-12">
+            ${buildRevenueCardHTML(m, t)}
+          </div>
+
+          <!-- LEFT COLUMN (Bengali Overview + Features + Build Notes) -->
+          <div class="lg:col-span-7 space-y-5">
+            <!-- 1. মডিউল পরিচিতি -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E6ECF3] shadow-xs">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="font-bn text-base font-bold text-slate-900">মডিউল পরিচিতি</h3>
+                <div class="flex lg:hidden items-center gap-1.5">
+                  ${demandMeterHTML(m.demand, t.color, true)}
+                  <span class="font-bn text-[11px] font-bold text-slate-600">${m.demandLabelBn}</span>
+                </div>
+              </div>
+              <p class="font-bn text-[15px] text-slate-600 leading-relaxed">${m.introBn}</p>
+            </div>
+
+            <!-- 2. মূল ফিচারসমূহ -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E6ECF3] shadow-xs">
+              <h3 class="font-bn text-base font-bold text-slate-900 mb-3.5">মূল ফিচারসমূহ</h3>
+              <ul class="space-y-2.5">
+                ${m.features.map(f => `
+                  <li class="flex items-start gap-2.5">
+                    <span class="mt-0.5 w-5 h-5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center shrink-0 text-[11px] font-bold">✓</span>
+                    <span class="font-bn text-[14.5px] text-slate-700 leading-relaxed">${f}</span>
+                  </li>
+                `).join('')}
+              </ul>
+            </div>
+
+            <!-- 3. আপনার বিল্ড নোটস -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E6ECF3] shadow-xs">
+              <div class="flex items-center justify-between mb-2.5">
+                <h3 class="font-bn text-base font-bold text-slate-900">আপনার বিল্ড নোটস</h3>
+                <span id="noteSavedText" class="text-[11px] font-bold text-emerald-600 opacity-0 transition-opacity">✓ Saved</span>
+              </div>
+              <textarea id="modalNoteTextarea"
+                placeholder="এই মাইক্রোসার্ভিসটি বানানোর জন্য আপনার প্ল্যান, API বা নোট এখানে লিখুন..."
+                class="font-bn w-full min-h-[110px] p-3.5 rounded-xl bg-[#F8FAFC] focus:bg-white border border-[#E6ECF3] focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/15 text-sm text-slate-800 leading-relaxed resize-y transition"></textarea>
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN (Market Demand + Tech Hint + Connected Modules) -->
+          <div class="lg:col-span-5 space-y-5">
+            <!-- 1. ওয়ার্ল্ড মার্কেট চাহিদা ও রেভিনিউ স্কোপ -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E6ECF3] shadow-xs">
+              <h3 class="font-bn text-base font-bold text-slate-900 mb-3">ওয়ার্ল্ড মার্কেট চাহিদা ও রেভিনিউ স্কোপ</h3>
+              <div class="flex items-center justify-between p-3 rounded-xl mb-3" style="background:${t.softBg}; border:1px solid ${t.border};">
+                <span class="font-bn text-xs font-bold" style="color:${t.color};">${m.demandLabelBn}</span>
+                ${demandMeterHTML(m.demand, t.color, false)}
+              </div>
+              <p class="font-bn text-sm text-slate-600 leading-relaxed">${m.marketBn}</p>
+            </div>
+
+            <!-- 2. মাইক্রোসার্ভিস ও টেক হিন্ট -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E6ECF3] shadow-xs">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="font-bn text-base font-bold text-slate-900">মাইক্রোসার্ভিস ও টেক হিন্ট</h3>
+                <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-mono font-bold">${m.service}</span>
+              </div>
+              <p class="font-bn text-sm text-slate-600 leading-relaxed">${m.techBn}</p>
+            </div>
+
+            <!-- 3. যুক্ত মডিউলসমূহ -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-[#E6ECF3] shadow-xs">
+              <h3 class="font-bn text-base font-bold text-slate-900 mb-3.5">যুক্ত মডিউলসমূহ</h3>
+              <div class="space-y-4">
+                <div>
+                  <div class="font-bn text-xs font-semibold text-slate-500 mb-2">আগে যে মডিউল থেকে ডেটা আসে (Inputs):</div>
+                  <div class="flex flex-wrap gap-2">${inputsHTML}</div>
+                </div>
+                <div class="border-t border-[#EEF2F7] pt-3.5">
+                  <div class="font-bn text-xs font-semibold text-slate-500 mb-2">পরবর্তীতে যেখানে আপডেট যায় (Outputs):</div>
+                  <div class="flex flex-wrap gap-2">${outputsHTML}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        // Bind Monthly/Yearly revenue toggle
+        bindRevenueCardEvents(m, t);
+
+        // Bind connected module jump chips
+        modalBodyGrid.querySelectorAll('[data-jump-id]').forEach(btn => {
+          btn.addEventListener('click', () => openModal(Number(btn.getAttribute('data-jump-id'))));
+        });
+
+        // Bind auto-save notes
+        const noteArea = document.getElementById('modalNoteTextarea');
+        const noteSavedText = document.getElementById('noteSavedText');
+        noteArea.value = state.notes[m.id] || '';
+        let tmr = null;
+        noteArea.addEventListener('input', () => {
+          state.notes[m.id] = noteArea.value;
+          saveState();
+          noteSavedText.classList.remove('opacity-0');
+          clearTimeout(tmr);
+          tmr = setTimeout(() => noteSavedText.classList.add('opacity-0'), 1400);
+        });
+
+        detailModal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        modalScroll.scrollTop = 0;
+        modalScroll.classList.remove('modal-pop');
+        void modalScroll.offsetWidth;
+        modalScroll.classList.add('modal-pop');
+      }
+
+      function closeModal() {
+        detailModal.classList.add('hidden');
+        document.body.style.overflow = '';
+        activeModalId = null;
+      }
+
+      function stepModal(delta) {
+        if (!activeModalId) return;
+        const list = getFilteredModules();
+        const idx = list.findIndex(m => m.id === activeModalId);
+        const next = list[idx + delta];
+        if (next) openModal(next.id);
+      }
+
+      // =========================================
+      // GLOBAL EVENT LISTENERS
+      // =========================================
+      allModulesBtn.addEventListener('click', () => {
+        filters.tier = 'all';
+        closeMobileSidebar();
+        renderAll();
+      });
+
+      contextResetBtn.addEventListener('click', () => {
+        filters.tier = 'all';
+        renderAll();
+      });
+
+      searchInput.addEventListener('input', () => {
+        filters.search = searchInput.value;
+        searchClearBtn.classList.toggle('hidden', !filters.search);
+        searchClearBtn.classList.toggle('flex', Boolean(filters.search));
+        renderModules();
+      });
+
+      searchClearBtn.addEventListener('click', () => {
+        filters.search = '';
+        searchInput.value = '';
+        searchClearBtn.classList.add('hidden');
+        searchClearBtn.classList.remove('flex');
+        renderModules();
+        searchInput.focus();
+      });
+
+      function handleSortChange(val) {
+        state.sort = val;
+        saveState();
+        renderControls();
+        renderModules();
+      }
+      sortSelect.addEventListener('change', () => handleSortChange(sortSelect.value));
+      sortSelectMobile.addEventListener('change', () => handleSortChange(sortSelectMobile.value));
+
+      function toggleGroup() {
+        if (state.view !== 'grid') return;
+        state.groupByTier = !state.groupByTier;
+        saveState();
+        renderControls();
+        renderModules();
+      }
+      groupToggleBtn.addEventListener('click', toggleGroup);
+      groupToggleMobile.addEventListener('click', toggleGroup);
+
+      btnGrid.addEventListener('click', () => {
+        state.view = 'grid';
+        saveState();
+        renderControls();
+        renderModules();
+      });
+      btnList.addEventListener('click', () => {
+        state.view = 'list';
+        saveState();
+        renderControls();
+        renderModules();
+      });
+
+      // Reset Progress inline confirmation
+      resetProgressBtn.addEventListener('click', () => {
+        resetConfirmBar.classList.remove('hidden');
+      });
+      resetCancelBtn.addEventListener('click', () => {
+        resetConfirmBar.classList.add('hidden');
+      });
+      resetConfirmBtn.addEventListener('click', () => {
+        state.statuses = {};
+        state.notes = {};
+        saveState();
+        resetConfirmBar.classList.add('hidden');
+        renderAll();
+      });
+
+      // Modal events
+      modalCloseBtn.addEventListener('click', closeModal);
+      modalPrevBtn.addEventListener('click', () => stepModal(-1));
+      modalNextBtn.addEventListener('click', () => stepModal(1));
+      document.querySelectorAll('.mstatus-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (activeModalId) setStatus(activeModalId, btn.getAttribute('data-mstatus'));
+        });
+      });
+
+      document.addEventListener('keydown', (e) => {
+        const tag = document.activeElement?.tagName;
+        const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b' && !isTyping) {
+          e.preventDefault();
+          toggleSidebar();
+          return;
+        }
+
+        if (detailModal.classList.contains('hidden')) return;
+        if (e.key === 'Escape') closeModal();
+        else if (e.key === 'ArrowLeft' && tag !== 'TEXTAREA') stepModal(-1);
+        else if (e.key === 'ArrowRight' && tag !== 'TEXTAREA') stepModal(1);
+      });
+
+      // Initialize
+      loadState();
+      loadSidebarPref();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
